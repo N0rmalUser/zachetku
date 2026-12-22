@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{{ PRODUCT_NAME }}}</title>
+<meta name="description" content="Вы преподаватель на зачётной неделе: шесть дней, очередь студентов, одна грязная тряпка.">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d0d; overflow: hidden; }
+  #game { display: block; width: 100vw; height: 100vh; height: 100dvh; outline: none; touch-action: none; }
+  #load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; background: #0b0d0d; color: #e8dfc4; font: 18px/1.4 Consolas, Menlo, monospace; text-align: center; }
+  #load h1 { margin: 0; font-size: clamp(28px, 6vw, 64px); line-height: 1.1; color: #ecc670; }
+  #track { width: min(420px, 80vw); height: 14px; border: 3px solid #8f9a90; }
+  #bar { width: 0; height: 100%; background: #ecc670; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="-1"></canvas>
+<div id="load">
+  <h1>Зачётку,<br>пожалуйста</h1>
+  <div id="track"><div id="bar"></div></div>
+  <div id="note" role="status">Загружаем игру…</div>
+</div>
+<script src="Build/{{{ LOADER_FILENAME }}}"></script>
+<script>
+  var load = document.getElementById("load"), bar = document.getElementById("bar"), note = document.getElementById("note"), canvas = document.getElementById("game");
+  function fail(text) { load.style.display = "flex"; note.textContent = "Игра не запустилась: " + text; }
+  if (typeof createUnityInstance === "undefined") fail("файлы игры не загрузились. Обновите страницу.");
+  else createUnityInstance(canvas, {
+    dataUrl: "Build/{{{ DATA_FILENAME }}}",
+    frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+    codeUrl: "Build/{{{ CODE_FILENAME }}}",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+    productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+    productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}}
+  }, function (p) { bar.style.width = Math.round(p * 100) + "%"; }).then(function () {
+    load.style.display = "none"; canvas.focus();
+  }).catch(function (e) { fail(e && e.message || e); });
+</script>
+</body>
+</html>

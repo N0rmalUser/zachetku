@@ -151,7 +151,7 @@ namespace Zachetku
             s.workVariant = s.listVariant = PickVariant(); s.workTopic = subject.topics[s.workVariant - 1]; s.workAuthor = s.ShortName;
             s.workText = MakeWork(false, 1, false, s.workTopic).Replace("{T}", s.workTopic); s.aiPercent = 3;
             s.lines = Content.GoshaLines[day - 1]; s.flawText = Content.GoshaFlaw[day - 1];
-            foreach (var a in s.asked) { a.correct = day != 5; a.answer = day != 5 ? a.question.right : Pick(a.question.wrong); }
+            foreach (var a in s.asked) a.correct = day != 5;
             if (day == 1) { s.flaws.Add(Flaw.Fake); s.photoSprite = "photo_crayon"; s.cardTitle = "СТУДЕНЧИСКИЙ БЕЛЕТ № 1"; s.cardExpiry = "31.02.2030"; }
             if (day == 2) { s.flaws.Add(Flaw.Fake); s.photoSprite = "photo_cat"; }
             if (day == 3) { s.flaws.Add(Flaw.NoWork); s.workText = Content.Borsch; s.workTitle = "Борщ"; s.workTopic = "Мамин, на пять литров"; }
@@ -177,6 +177,7 @@ namespace Zachetku
             return l;
         }
 
+        public const int BookSize = 8;
         public Student MakeStudent(int day, Flaw[] flaws, bool foreign = false)
         {
             if (subject == null) subject = Content.Subjects[day - 1];
@@ -257,19 +258,13 @@ namespace Zachetku
             if (foreign && !ai) { string clean = s.workText; s.workText = Accent.Write(clean, s.accent); s.slips = Accent.Slips(clean, s.workText); }   // машина пишет без ошибок, и это её выдаёт
 
             // --- ответы
-            var qs = new List<Question>();
-            while (qs.Count < 3) { var q = Draw(subject.questions); if (!qs.Contains(q)) qs.Add(q); }
-            // В методичке три вопроса этого студента и ещё пять посторонних
-            var rest = subject.questions.Where(q => !qs.Contains(q)).ToList(); Shuffle(rest);
-            s.book = qs.Concat(rest.Take(5)).ToList(); Shuffle(s.book);
+            // В методичке восемь вопросов, преподаватель спрашивает любые три. Сколько ответов верных, решено заранее: вердикт от выбора не зависит
+            s.book = new List<Question>();
+            while (s.book.Count < Math.Min(BookSize, subject.questions.Length)) { var q = Draw(subject.questions); if (!s.book.Contains(q)) s.book.Add(q); }
             int wrong = s.flaws.Contains(Flaw.Ignorant) ? 2 + rnd.Next(2) : s.flaws.Contains(Flaw.Cheat) ? 0 : (Chance(.35) ? 1 : 0);
             var order = new List<int> { 0, 1, 2 }; Shuffle(order);
             s.asked = new Asked[3];
-            for (int i = 0; i < 3; i++)
-            {
-                bool ok = order.IndexOf(i) >= wrong;
-                s.asked[i] = new Asked { question = qs[i], correct = ok, answer = ok ? qs[i].right : Pick(qs[i].wrong) };
-            }
+            for (int i = 0; i < 3; i++) s.asked[i] = new Asked { correct = order.IndexOf(i) >= wrong, slip = rnd.Next(100) };
 
             // --- осмотр
             if (Chance(.35)) s.eyes = EyesState.Red;

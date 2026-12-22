@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using UnityEngine;
@@ -54,7 +55,7 @@ namespace Zachetku
             if (book)
             {
                 book.anchoredPosition = new Vector2(WorkW + 20, -354); book.sizeDelta = new Vector2(BookW, 716 + Layout.Tall); 
-                float k = BookW / 392; bookView.at.x = 30 * k; bookView.Resize(342 * k, 616 + Layout.Tall);   // поля обложки растут вместе с книгой
+                float k = BookW / 392; bookView.at.x = 30 * k; bookView.Resize(342 * k, 616 + Layout.Tall); PlaceZones();   // поля обложки растут вместе с книгой
                 float[] x = { 24, 126, 220, 284 }; for (int i = 0; i < 4; i++) tabs[i].rectTransform.anchoredPosition = new Vector2(x[i] + 24 * (k - 1), -24);
             }
             if (folder) folder.rectTransform.anchoredPosition = FolderPlace;
@@ -91,6 +92,7 @@ namespace Zachetku
         {
             bool keep = page == p && bookOf == cur; page = p; bookOf = cur;
             for (int i = 0; i < 4; i++) tabs[i].color = i == (int)p ? Ui.Lamp : Ui.Hex(0xb8ab88);
+            foreach (var z in askZones) Destroy(z.Value.gameObject); askZones.Clear(); zoneEnds.Clear();
             var b = new StringBuilder();
             if (p == BookPage.Ai) b.Append(Content.AiGuide);
             else if (p == BookPage.Inspect) b.Append(s.secret ? Content.InspectGuide.Replace("Не студент. Схватить тряпку и бить, пока не уйдёт.", "<color=#34507a>Зачёркнуто вашей рукой: это студенты, они прячутся. Выпускать через запасной выход.</color>") : Content.InspectGuide);
@@ -109,15 +111,43 @@ namespace Zachetku
             }
             else
             {
-                b.Append("<b>").Append(Today.name.ToUpper()).Append(": ВЕРНЫЕ ОТВЕТЫ</b>\n\n");
                 if (cur != null) bookQuestions = cur.book;
+                b.Append("<b>").Append(Today.name.ToUpper()).Append(cur == null ? ": ВЕРНЫЕ ОТВЕТЫ" : cur.AsksLeft > 0 ? ": СПРОСИТЕ ЕЩЁ " + cur.AsksLeft : ": ВСЁ СПРОСИЛИ").Append("</b>"); zoneEnds.Add(b.Length); b.Append("\n\n");
+                int n = 0;
                 foreach (var q in bookQuestions)
                 {
                     var asked = cur != null ? cur.asked.FirstOrDefault(a => a.done && a.question == q) : null; bool wrong = asked != null && !asked.correct;
-                    b.Append(wrong ? "<color=" + WrongColor + ">" : "").Append(asked != null ? "► " : "").Append(q.text).Append(wrong ? "</color>" : "").Append("\n<b><color=" + RightColor + ">").Append(q.right).Append("</color></b>\n\n");
+                    b.Append(wrong ? "<color=" + WrongColor + ">" : "").Append(++n).Append(asked != null ? ". ► " : ". ").Append(q.text).Append(wrong ? "</color>" : "").Append("\n<b><color=" + RightColor + ">").Append(q.right).Append("</color></b>"); zoneEnds.Add(b.Length); b.Append("\n\n");
+                    if (cur != null) askZones.Add(new KeyValuePair<Question, Button>(q, MakeZone(q)));
                 }
             }
-            bookView.Set(b.ToString(), keep);
+            bookView.Set(b.ToString(), keep); PlaceZones();
+        }
+
+        // Щелчок по вопросу в методичке задаёт его. Поверх текста лежат полупрозрачные кнопки и прокручиваются вместе с ним.
+        readonly List<KeyValuePair<Question, Button>> askZones = new List<KeyValuePair<Question, Button>>();
+        readonly List<int> zoneEnds = new List<int>();   // где в тексте кончается заголовок и каждый вопрос
+        Button MakeZone(Question q)
+        {
+            var b = Ui.Img(bookView.text.transform, null, 0, 0, 0, 0, Color.white, true).gameObject.AddComponent<Button>();
+            var c = b.colors; c.normalColor = c.selectedColor = new Color(.42f, .29f, .2f, .13f); c.highlightedColor = new Color(.93f, .7f, .2f, .38f); c.pressedColor = new Color(.93f, .6f, .1f, .55f); c.disabledColor = Color.clear; c.fadeDuration = .05f; b.colors = c;
+            var nav = b.navigation; nav.mode = Navigation.Mode.None; b.navigation = nav;
+            b.interactable = canAct && cur.CanAsk(q);
+            b.onClick.AddListener(() => { Sfx.Play("click"); book.SetAsLastSibling(); AskQuestion(cur != null ? cur.book.IndexOf(q) : 0); });
+            return b;
+        }
+        void PlaceZones()
+        {
+            if (askZones.Count == 0) return;
+            var t = bookView.text; float w = t.rectTransform.sizeDelta.x; var set = t.GetGenerationSettings(new Vector2(w, 0));
+            System.Func<int, float> bottom = i => t.cachedTextGeneratorForLayout.GetPreferredHeight(t.text.Substring(0, zoneEnds[i]), set) / t.pixelsPerUnit;
+            float from = bottom(0);
+            for (int i = 0; i < askZones.Count; i++)
+            {
+                // между вопросами пустая строка: верх кнопки на её нижней трети
+                float to = bottom(i + 1), gap = t.fontSize * 1.15f; var r = (RectTransform)askZones[i].Value.transform;
+                r.anchoredPosition = new Vector2(0, -(from + gap * .7f)); r.sizeDelta = new Vector2(w, to - from - gap * .4f); from = to;
+            }
         }
 
         // ---------------------------------------------------------------- бумаги студента

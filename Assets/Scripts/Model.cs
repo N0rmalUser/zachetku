@@ -48,11 +48,15 @@ namespace Zachetku
         public Question[] questions;
     }
 
+    /// <summary>Один из трёх ответов студента. Знает ли он его, решено заранее, а вопрос выбирает преподаватель.</summary>
     public class Asked
     {
-        public Question question;
+        public Question question;       // пусто, пока не спросили
         public string answer;
-        public bool correct, done;
+        public bool correct;
+        public int slip;                // какой из неверных ответов он выдаст, если не знает
+        public bool done { get { return question != null; } }
+        public void Put(Question q) { question = q; answer = correct ? q.right : q.wrong[slip % q.wrong.Length]; }
     }
 
     /// <summary>Справка о переводе в другую группу.</summary>
@@ -72,7 +76,16 @@ namespace Zachetku
         public string workTopic, workAuthor, workText;
         public int aiPercent;
         public Asked[] asked;
-        public List<Question> book;     // что открыто в методичке, пока студент у стола
+        public List<Question> book;     // вопросы в методичке: спросить можно любые три
+        /// <summary>Задаёт вопрос. null, если три ответа уже получены или об этом уже спрашивали.</summary>
+        public Asked Ask(Question q)
+        {
+            if (!CanAsk(q)) return null;
+            foreach (var a in asked) if (!a.done) { a.Put(q); return a; }
+            return null;
+        }
+        public bool CanAsk(Question q) { return AsksLeft > 0 && !Array.Exists(asked, a => a.question == q); }
+        public int AsksLeft { get { int n = 0; foreach (var a in asked) if (!a.done) n++; return n; } }
         public EyesState eyes; public TeethState teeth; public HandsState hands;
         public bool earpiece, bribe, bought, vip;
         public Certificate certificate;

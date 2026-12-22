@@ -32,7 +32,7 @@ namespace Zachetku
 
         void Awake()
         {
-            Application.targetFrameRate = 60; Time.timeScale = 1; Cursor.visible = true;   // сюда же приходит выход в меню
+            Application.targetFrameRate = Web.On ? -1 : 60; Time.timeScale = 1; Cursor.visible = true;   // сюда же приходит выход в меню
             BuildRoot();
             Sfx.Init(gameObject); LoadSettings();
             BuildHud();
@@ -204,12 +204,13 @@ namespace Zachetku
         static T PickLine<T>(T[] a) { return lines.Draw(lineRandom, a); }
 
         // ---------------------------------------------------------------- действия игрока
+        /// <summary>Вопрос из методички по его номеру в списке, считая с нуля.</summary>
         void AskQuestion(int i)
         {
-            if (!canAct || cur.asked[i].done) return;
-            var a = cur.asked[i]; a.done = true; Spend(4);
+            if (!canAct || i >= cur.book.Count) return;
+            var a = cur.Ask(cur.book[i]); if (a == null) return; Spend(4);
             StudentSays(a.answer, a.question.text, true);
-            RefreshActions(); RefreshBook(BookPage.Answers);
+            RefreshBook(BookPage.Answers); RefreshActions();
         }
         void AskPhoto()
         {
@@ -257,7 +258,7 @@ namespace Zachetku
             RefreshClock();
             if (canAct && pauses == 0)
             {
-                for (int i = 0; i < 3; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) AskQuestion(i);
+                for (int i = 0; i < Generator.BookSize; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) AskQuestion(i);
                 if (Input.GetKeyDown(KeyCode.Tab)) RefreshBook((BookPage)(((int)page + 1) % 4));
             }
         }

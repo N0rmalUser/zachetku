@@ -5,6 +5,7 @@
 [Uu]ser[Ss]ettings/
 Build/
 BuildTest/
+Site/
 *.csproj
 *.sln
 *.slnx

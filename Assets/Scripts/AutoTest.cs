@@ -277,7 +277,7 @@ namespace Zachetku
                     bool lose = path == "endless" && s.wave > 2;
                     if (path != "") { while (choicePanel || !canAct && cur != null) { if (choicePanel) choice = 1; yield return null; } if (cur != null) { yield return null; while (canAct && verdict == Verdict.None && !choicePanel && !storyPanel) { Click(stamps[lose ? (cur.Expected == Verdict.Pass ? 1 : 0) : (int)cur.Expected - 1], "печать"); yield return null; } if (canAct && verdict == Verdict.None) doneFor = null; } continue; }
                     if (detail) { yield return new WaitForSeconds(1); yield return Shot("day" + s.day); }
-                    for (int i = 0; i < 3; i++) { if (canAct && !choicePanel && !fader.gameObject.activeSelf) Click(qButtons[i], "вопрос"); yield return new WaitForSeconds(.5f); }
+                    for (int i = 0; i < 3; i++) { if (canAct && !choicePanel && !fader.gameObject.activeSelf) { if (page != BookPage.Answers) RefreshBook(BookPage.Answers); int zone = (i * 3 + s.day) % askZones.Count; bookView.Dragged(zone / (askZones.Count - 1f)); yield return null; if (canAct && !choicePanel && zone < askZones.Count) { int left = cur.AsksLeft; Click(askZones[zone].Value, "вопрос"); Must(cur.AsksLeft == left - 1, "вопрос из методички задан"); } } yield return new WaitForSeconds(.5f); }
                     if (cur == null) continue;
                     if (good && (detail || cur.flaws.Contains(Flaw.AiWork) && seen.Add("ai"))) { RunDetector(); yield return new WaitForSeconds(2f); yield return Shot("detector"); }
                     if (cur != null && good && cur.certificate != null && seen.Add("cert")) { AskGroup(); yield return new WaitForSeconds(1.2f); yield return Shot("cert"); }

@@ -89,7 +89,7 @@ namespace Zachetku
             Ui.Btn(pausePanel, "Продолжить", 760, 480, 400, 76, Ui.Lamp, TogglePause, 28);
             SettingButtons(pausePanel, 760, 568, 400);
             Ui.Btn(pausePanel, "В меню", 760, 724, 400, 66, Ui.Steel, AskLeave, 24);
-            Ui.Btn(pausePanel, "Выйти из игры", 760, 802, 400, 66, Ui.Steel, Application.Quit, 24);
+            if (!Web.On) Ui.Btn(pausePanel, "Выйти из игры", 760, 802, 400, 66, Ui.Steel, Application.Quit, 24);
             Ui.Txt(pausePanel, "День начнётся заново с утра: игра сохраняется перед каждой сменой.", 0, 890, 1920, 40, 22, Ui.Dim, TextAnchor.MiddleCenter);
             pausePanel.gameObject.SetActive(false);
             leavePanel = Ui.Page(root, new Color(0, 0, 0, .82f));
@@ -146,8 +146,7 @@ namespace Zachetku
             sayText = Ui.Fit(Ui.Txt(box, "", 18, 36, 850, 60, 25, Ui.Paper), 17);
             for (int i = 0; i < 3; i++)
             {
-                int n = i;
-                qButtons[i] = Ui.Btn(console, "", 12 + i * 358, 126, 348, 116, Ui.Paper, () => AskQuestion(n), 19);
+                qButtons[i] = Ui.Btn(console, "", 12 + i * 358, 126, 348, 116, Ui.Paper, () => RefreshBook(BookPage.Answers), 19);   // сюда ложатся ответы, а вопросы выбирают в методичке
                 var l = Ui.Label(qButtons[i]); l.alignment = TextAnchor.UpperLeft; l.fontStyle = FontStyle.Normal; ((RectTransform)l.transform).anchoredPosition = new Vector2(20, -18); ((RectTransform)l.transform).sizeDelta = new Vector2(310, 86);
             }
             string[] ask = { "Про фото", "Про группу", "Про работу" }; System.Action[] act = { AskPhoto, AskGroup, AskWork };
@@ -192,12 +191,13 @@ namespace Zachetku
             {
                 var a = cur != null ? cur.asked[i] : null;
                 qButtons[i].interactable = canAct && !a.done;
-                Ui.Label(qButtons[i]).text = a == null ? "" : a.done ? "<color=#4e463c>" + a.question.text + "</color>\n<b><color=" + (a.correct ? RightColor : WrongColor) + ">— " + (cur.Foreign && !IsDouble(cur) ? Accent.Letters(a.answer, cur.accent) : a.answer) + "</color></b>" : (i + 1) + ". " + a.question.text;
+                Ui.Label(qButtons[i]).text = a == null ? "" : a.done ? "<color=#4e463c>" + a.question.text + "</color>\n<b><color=" + (a.correct ? RightColor : WrongColor) + ">— " + (cur.Foreign && !IsDouble(cur) ? Accent.Letters(a.answer, cur.accent) : a.answer) + "</color></b>" : "<color=#4e463c>Ответ " + (i + 1) + "\nВыберите вопрос в методичке справа, вкладка «Ответы».</color>";
                 var c = qButtons[i].colors; c.disabledColor = a != null && (a.done || teaching) ? Ui.Hex(0xe2e2e2) : new Color(.45f, .45f, .45f); qButtons[i].colors = c;
                 askButtons[i].interactable = canAct; stamps[i].interactable = canAct;
                 inspectButtons[i].interactable = canAct && s.day >= 3;
                 Ui.Label(inspectButtons[i]).text = new[] { "Глаза", "Зубы", "Руки" }[i] + (s.day < 3 ? "\n(со ср.)" : "");
             }
+            foreach (var z in askZones) z.Value.interactable = canAct && cur.CanAsk(z.Key);
             detectorButton.interactable = canAct && detectorCharges > 0 && !blackout && !detectorUsed;
             Ui.Label(detectorButton).text = blackout ? "Нет света" : "ИИ-детектор: " + detectorCharges;
         }
@@ -281,8 +281,10 @@ namespace Zachetku
         {
             Button v = null, f = null;
             v = Ui.Btn(parent, "", x, y, w, 66, Ui.Steel, () => { int n = (PlayerPrefs.GetInt("volume", 4) + 1) % 6; PlayerPrefs.SetInt("volume", n); AudioListener.volume = n / 5f; Ui.Label(v).text = VolumeText; }, 24);
+            Ui.Label(v).text = VolumeText;
+            if (Web.On) { Ui.Btn(parent, "Во весь экран и обратно", x, y + 78, w, 66, Ui.Steel, Web.Fullscreen, 24); return; }
             f = Ui.Btn(parent, "", x, y + 78, w, 66, Ui.Steel, () => { bool full = !Screen.fullScreen; if (full) Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow); else Screen.SetResolution(Display.main.systemWidth * 2 / 3, Display.main.systemHeight * 2 / 3, FullScreenMode.Windowed); Ui.Label(f).text = full ? "Экран: полный" : "Экран: окно"; }, 24);
-            Ui.Label(v).text = VolumeText; Ui.Label(f).text = Screen.fullScreen ? "Экран: полный" : "Экран: окно";
+            Ui.Label(f).text = Screen.fullScreen ? "Экран: полный" : "Экран: окно";
         }
         static string VolumeText { get { int n = PlayerPrefs.GetInt("volume", 4); return n == 0 ? "Звук выключен" : "Громкость: " + n * 20 + "%"; } }
 

@@ -30,6 +30,16 @@ namespace Zachetku.EditorTools
         [MenuItem("Зачётку/Собрать игру для Windows")]
         public static void BuildWindows() { Build("Build/Zachetku.exe", null); }
 
+        /// <summary>Папка Site целиком выкладывается на любой хостинг. Файлы сжаты и распаковываются самой страницей, настройки сервера не нужны.</summary>
+        [MenuItem("Зачётку/Собрать игру для сайта")]
+        public static void BuildWeb()
+        {
+            PlayerSettings.WebGL.template = "PROJECT:Zachetku"; PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip; PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.WebGL.nameFilesAsHashes = true;   // после обновления браузер не возьмёт старые файлы из памяти
+            PlayerSettings.WebGL.wasm2023 = false;   // иначе касание на телефоне вызывает ошибку Unity, а старые браузеры не запускают игру
+            FileUtil.DeleteFileOrDirectory("Site/Build"); Build("Site", null, BuildTarget.WebGL);
+        }
+
         public static void Setup()
         {
             PlayerSettings.productName = "Зачётку, пожалуйста"; PlayerSettings.companyName = "Kafedra13";
@@ -48,9 +58,9 @@ namespace Zachetku.EditorTools
         /// <summary>Unity -batchmode -executeMethod Zachetku.EditorTools.ProjectTools.SetupAndBuild</summary>
         public static void SetupAndBuild() { Setup(); CheckGenerator(); Build("Build/Zachetku.exe", null); Build("BuildTest/Zachetku.exe", new[] { "GAME_AUTOTEST" }); }
 
-        static void Build(string path, string[] defines)
+        static void Build(string path, string[] defines, BuildTarget target = BuildTarget.StandaloneWindows64)
         {
-            var o = new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = path, target = BuildTarget.StandaloneWindows64, options = BuildOptions.None, extraScriptingDefines = defines };
+            var o = new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = path, target = target, options = BuildOptions.None, extraScriptingDefines = defines };
             var r = BuildPipeline.BuildPlayer(o).summary;
             Debug.Log("СБОРКА " + path + ": " + r.result + ", ошибок " + r.totalErrors);
             if (r.result != BuildResult.Succeeded && Application.isBatchMode) EditorApplication.Exit(2);
@@ -108,15 +118,17 @@ namespace Zachetku.EditorTools
                     if (seed > 1) { var was = lastPlan[day]; if (was == Plan(q)) samePlans++; } lastPlan[day] = Plan(q); must(q.Count(i => i.kind == ItemKind.Story) == (day == 5 ? 2 : 1), "сюжетные сцены");
                     must(q[0].kind == ItemKind.Student, "первым пришёл не студент");
                     var st = q.Where(i => i.kind == ItemKind.Student).Select(i => i.student).ToList();
+                    var order = new System.Random(seed * 10 + day); System.Action<Student> quiz = x => { foreach (var a in x.book.OrderBy(b => order.Next()).Take(4).ToList()) x.Ask(a); };   // преподаватель спрашивает что попало, четвёртый вопрос лишний
+                    foreach (var x in st) quiz(x);
                     must(st.All(x => x != null), "пустой студент"); must(st.Select(x => x.last).Distinct().Count() == st.Count, "повтор фамилии");
                     if (day == 1) must(st[0].Expected == Verdict.Pass, "первый студент не чистый");
                     if (day == 4 || day == 6) must(st.Count(x => x.vip) == 1, "нет протеже декана");
                     var g = st.Where(x => x.gosha).ToList(); must(g.Count == 1 && g[0].Expected == (day == Content.Days ? Verdict.Pass : day == 3 || day == 5 ? Verdict.Fail : Verdict.Security), "Гоша");
                     if (day == Content.Days) must(st.Last().gosha, "Гоша не последний");
-                    var wave = new Generator(seed * 100 + day).BuildDay(Content.Days, seed + day); must(wave.All(i => i.story == null && (i.student == null || !i.student.gosha && !i.student.vip)) && wave.Any(i => i.kind == ItemKind.Furry), "бесконечная суббота");
+                    var wave = new Generator(seed * 100 + day).BuildDay(Content.Days, seed + day); foreach (var i in wave) if (i.student != null) quiz(i.student); must(wave.All(i => i.story == null && (i.student == null || !i.student.gosha && !i.student.vip)) && wave.Any(i => i.kind == ItemKind.Furry), "бесконечная суббота");
                     var paragraphs = st.SelectMany(x => x.workText.Split(new[] { "\n\n" }, System.StringSplitOptions.None)).ToList(); must(paragraphs.Distinct().Count() == paragraphs.Count, "абзац повторился за день");
                     must(st.All(x => x.workText.IndexOfAny(new[] { '{', '|', '}' }) < 0), "разметка в реферате");
-                    must(st.All(x => x.book.Count == 8 && x.asked.All(a => x.book.Contains(a.question)) && x.asked.Select(a => a.question).Distinct().Count() == 3), "вопроса нет в методичке");
+                    must(st.All(x => x.book.Distinct().Count() == Generator.BookSize && x.asked.All(a => x.book.Contains(a.question)) && x.asked.Select(a => a.question).Distinct().Count() == 3), "вопроса нет в методичке");
                     int abroad = st.Count(x => x.Foreign); must(day == 1 ? abroad == 0 : abroad >= 1 && abroad <= 2, "иностранцев " + abroad); must(st.All(x => !x.Foreign || !x.vip && !x.gosha && x.patronymic == ""), "иностранец не тот");
                     must(day == 1 || q.Any(i => i.mid == MidEvent.Watcher || i.mid == MidEvent.Tall || i.mid == MidEvent.PhoneDead || i.mid == MidEvent.Blackout), "ничего страшного"); must(day >= 3 || q.All(i => i.mid != MidEvent.Tall), "гость раньше срока");
                     must(st.All(x => !x.Foreign || x.flaws.Contains(Flaw.AiWork) == (x.slips < 5)), "ошибок в реферате иностранца: " + string.Join(",", st.Where(x => x.Foreign).Select(x => x.slips.ToString()).ToArray()));
