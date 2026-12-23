@@ -9,7 +9,7 @@ namespace Zachetku
     public static class Portrait
     {
         public const int W = 120, H = 140;
-        const int PhotoX = 20, PhotoTop = 4, PhotoW = 80, PhotoH = 100;
+        public const int PhotoX = 20, PhotoTop = 4, PhotoW = 80, PhotoH = 100;
         static readonly Dictionary<string, Color32[]> cache = new Dictionary<string, Color32[]>();
 
         static readonly Color32[] Skins = { C(246, 208, 176), C(230, 184, 148), C(206, 156, 118), C(164, 114, 84), C(122, 84, 64) };
@@ -18,6 +18,9 @@ namespace Zachetku
         static readonly Color32[] Bodies = { C(128, 66, 62), C(76, 96, 128), C(94, 114, 82), C(156, 136, 96), C(72, 72, 84), C(110, 82, 120), C(176, 120, 64), C(64, 116, 116) };
         static readonly Color32 White = C(255, 255, 255);
         static Color32 C(byte r, byte g, byte b) { return new Color32(r, g, b, 255); }
+
+        public static Color32 SkinColor(int i) { return Skins[i]; }
+        public static Color32 BodyColor(int i) { return Bodies[i]; }
 
         static Color32[] Layer(string name)
         {
@@ -32,18 +35,19 @@ namespace Zachetku
             return px;
         }
 
-        static void Draw(Color32[] dst, string name, Color32 tint)
+        /// <summary>lower — на сколько точек опустить слой.</summary>
+        static void Draw(Color32[] dst, string name, Color32 tint, int lower = 0)
         {
-            var src = Layer(name);
-            for (int i = 0; i < dst.Length; i++)
+            var src = Layer(name); int from = lower * W;
+            for (int i = 0; i + from < src.Length; i++)
             {
-                var s = src[i];
+                var s = src[i + from];
                 if (s.a < 128) continue;
                 dst[i] = new Color32((byte)(s.r * tint.r / 255), (byte)(s.g * tint.g / 255), (byte)(s.b * tint.b / 255), 255);
             }
         }
 
-        static Color32[] Compose(Look l, FaceMode mode, bool earpiece, bool redEyes = false)
+        static Color32[] Compose(Look l, FaceMode mode, bool earpiece, bool redEyes = false, int mask = -1, bool maskDown = false)
         {
             var p = new Color32[W * H];
             var skin = Skins[l.skin]; var hair = Hairs[l.hairColor];
@@ -57,6 +61,7 @@ namespace Zachetku
             Draw(p, "eyes_" + l.eyes + (mode == FaceMode.Blink ? "_closed" : ""), redEyes ? C(255, 190, 182) : White);
             if (mode != FaceMode.Blink) Draw(p, "iris_" + l.eyes, Irises[l.iris]);
             Draw(p, "nose_" + l.nose, skin);
+            if (mask >= 0) Draw(p, "mask_" + mask + (maskDown ? "_down" : ""), White, mode == FaceMode.Talk && !maskDown ? 1 : 0);
             Draw(p, "brows_" + l.brows, hair);
             Draw(p, "hair_" + l.hair, hair);
             if (l.mark >= 0 && l.mark < 4) Draw(p, "mark_" + l.mark, White);
@@ -73,7 +78,7 @@ namespace Zachetku
             return t;
         }
 
-        public static Texture2D Bust(Look l, FaceMode mode, bool earpiece, bool redEyes = false) { return Make(Compose(l, mode, earpiece, redEyes), W, H); }
+        public static Texture2D Bust(Look l, FaceMode mode, bool earpiece, bool redEyes = false, int mask = -1, bool maskDown = false) { return Make(Compose(l, mode, earpiece, redEyes, mask, maskDown), W, H); }
 
         const int CloseW = 100, CloseH = 56;
 

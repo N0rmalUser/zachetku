@@ -42,11 +42,11 @@ namespace Zachetku
         {
             if (!ragWanted) { Say("Вы", "Тряпка мокрая и очень грязная. Она ещё пригодится."); return; }
             if (ragHeld) return;
-            ragHeld = true; rag.enabled = weapon != "rag"; Sfx.Play(weapon == "rag" ? "splat" : "paper");
-            held = Ui.Centered(Ui.Img(root, weapon, 0, 0, weapon == "rag" ? 224 : 258, weapon == "rag" ? 176 : 192)); held.rectTransform.anchorMin = held.rectTransform.anchorMax = new Vector2(0, 1);
+            ragHeld = true; rag.enabled = false; Sfx.Play("splat");
+            held = Ui.Centered(Ui.Img(root, "rag", 0, 0, 224, 176)); held.rectTransform.anchorMin = held.rectTransform.anchorMax = new Vector2(0, 1);
             Cursor.visible = false;
         }
-        void DropRag() { weapon = "rag"; ragHeld = false; ragWanted = false; rag.enabled = true; rag.transform.localScale = Vector3.one; Cursor.visible = true; if (held) Destroy(held.gameObject); }
+        void DropRag() { ragHeld = false; ragWanted = false; rag.enabled = true; rag.transform.localScale = Vector3.one; Cursor.visible = true; if (held) Destroy(held.gameObject); }
 
         bool ragWon; float fightX;
         bool fakeClick;   // подставной щелчок для автопроверки
@@ -57,10 +57,10 @@ namespace Zachetku
         {
             const float Swing = .2f, Impact = .08f, HitDamage = 10.5f;
             var hud = Ui.Img(front, "ui_panel", 264, 52, 560, 84, Ui.Hex(0x3a3f3c)).transform;
-            bool paper = weapon == "folder"; var hint = Ui.Txt(hud, "ХВАТАЙТЕ ТРЯПКУ!", 14, 6, 532, 32, 24, Ui.Lamp, TextAnchor.MiddleCenter, null, FontStyle.Bold);
+            var hint = Ui.Txt(hud, "ХВАТАЙТЕ ТРЯПКУ!", 14, 6, 532, 32, 24, Ui.Lamp, TextAnchor.MiddleCenter, null, FontStyle.Bold);
             Ui.Img(hud, null, 16, 42, 528, 14, Ui.Hex(0x1c201e)); var hpBar = Ui.Img(hud, null, 16, 42, 528, 14, Ui.Hex(0xd07a3a));
             Ui.Img(hud, null, 16, 62, 528, 8, Ui.Hex(0x1c201e)); var timeBar = Ui.Img(hud, null, 16, 62, 528, 8, Ui.Steel);
-            ragWanted = true; fakeClick = false; if (paper) RagClick();
+            ragWanted = true; fakeClick = false;
             var mask = f.gameObject.AddComponent<Mask>();   // разводы не вылезают за силуэт
             var smears = new List<GameObject>();
             float cx = SceneW / 2, targetX = cx, nextDodge = 1.2f, hp = 100, left = limit, entered = 0, shout = 0, swing = Swing, flinch = 0, side = 1, kick = 0; bool landed = true; int hits = 0;
@@ -69,7 +69,7 @@ namespace Zachetku
                 if (choicePanel) { yield return null; continue; }   // звонок ставит драку на паузу
                 float dt = Time.deltaTime; entered = Mathf.Min(1, entered + dt * 2.5f); left -= dt; nextDodge -= dt; shout -= dt; flinch = Mathf.Max(0, flinch - dt * 5); kick = Mathf.Lerp(kick, 0, dt * 9);
                 if (nextDodge <= 0) { nextDodge = Random.Range(.55f, 1.25f); targetX = Random.Range(290f, 800f); }
-                if (ragHeld) cx = Mathf.Lerp(cx, targetX, dt * (2.4f + s.day * .25f));
+                if (ragHeld) cx = Mathf.Lerp(cx, targetX, dt * (2.4f + s.day * .13f));
                 fightX = cx;
                 float scale = Mathf.Lerp(.9f, 1.28f, 1 - left / limit);
                 float cy = StudentY + 290 + Mathf.Abs(Mathf.Sin(Time.time * 7)) * -16;
@@ -93,10 +93,10 @@ namespace Zachetku
                         if (Mathf.Abs(p.x - cx) < 215 * scale && Mathf.Abs(p.y - cy) < 280 * scale && p.y < SceneH)
                         {
                             hits++; hp -= HitDamage * power; if (onHp != null) onHp(hp); flinch = 1; kick = side * 46;
-                            Sfx.Play("slap", 1, Random.Range(.85f, 1.2f)); StartCoroutine(Spatter(p, side, paper)); if (paper) StartCoroutine(Bonk(p, hits)); else {
+                            Sfx.Play("slap", 1, Random.Range(.85f, 1.2f)); StartCoroutine(Spatter(p, side));
                             var local = (Vector2)f.rectTransform.InverseTransformPoint(root.TransformPoint(new Vector3(p.x - 960, 540 - p.y, 0)));
                             var sp = Ui.Centered(Ui.Img(f.transform, "smear" + hits % 4, 240 + local.x - 126, 280 - local.y - 84, 252, 168));
-                            sp.rectTransform.localScale = new Vector3(side, 1, 1); sp.rectTransform.localRotation = Quaternion.Euler(0, 0, side * Random.Range(8f, 34f)); smears.Add(sp.gameObject); }
+                            sp.rectTransform.localScale = new Vector3(side, 1, 1); sp.rectTransform.localRotation = Quaternion.Euler(0, 0, side * Random.Range(8f, 34f)); smears.Add(sp.gameObject);
                             targetX = Mathf.Clamp(cx + side * Random.Range(110f, 260f), 290, 800); nextDodge = Random.Range(.4f, .9f);
                             if (shout <= 0) { shout = 1.5f; Say(name, PickLine(hurt)); }
                         }
@@ -113,23 +113,17 @@ namespace Zachetku
         }
 
         /// <summary>Брызги с тряпки в сторону удара.</summary>
-        IEnumerator Bonk(Vector2 at, int n)
-        {
-            var i = Ui.Centered(Ui.Img(front, "bonk" + n % 3, at.x - 126, at.y - 84, 252, 168));
-            for (float t = 0; t < .32f; t += Time.deltaTime) { float k = Mathf.Min(1.15f, .5f + t * 6); i.rectTransform.localScale = new Vector3(k, k, 1); yield return null; }
-            Destroy(i.gameObject);
-        }
-        IEnumerator Spatter(Vector2 at, float side, bool paper = false)
+        IEnumerator Spatter(Vector2 at, float side)
         {
             var drops = new RectTransform[8]; var v = new Vector2[drops.Length];
             for (int i = 0; i < drops.Length; i++)
             {
-                float z = paper ? Random.Range(30f, 48f) : Random.Range(12f, 30f); drops[i] = Ui.Centered(Ui.Img(front, paper ? "sheet" : "drop", at.x - z / 2, at.y - z / 2, z, paper ? z * 1.28f : z)).rectTransform;
+                float z = Random.Range(12f, 30f); drops[i] = Ui.Centered(Ui.Img(front, "drop", at.x - z / 2, at.y - z / 2, z, z)).rectTransform;
                 v[i] = new Vector2(side * Random.Range(60f, 620f), Random.Range(-60f, 520f));
             }
             for (float t = 0; t < .6f; t += Time.deltaTime)
             {
-                for (int i = 0; i < drops.Length; i++) { v[i].y -= 1700 * Time.deltaTime; drops[i].anchoredPosition += v[i] * Time.deltaTime; if (paper) drops[i].Rotate(0, 0, v[i].x * Time.deltaTime); }
+                for (int i = 0; i < drops.Length; i++) { v[i].y -= 1700 * Time.deltaTime; drops[i].anchoredPosition += v[i] * Time.deltaTime; }
                 yield return null;
             }
             foreach (var d in drops) if (d) Destroy(d.gameObject);
@@ -159,7 +153,7 @@ namespace Zachetku
             var f = Ui.Centered(Ui.Img(actors, "furry_" + kind, StudentX, StudentY, 480, 560));
             Sfx.Play("furry"); slip.gameObject.SetActive(false); React("shock");
             sayName.text = ""; Say("НЕ СТУДЕНТ", PickLine(Content.FurryLines));
-            yield return RagFight(f, "НЕ СТУДЕНТ", 13 - s.day * .5f, s.upRag ? 1.6f : 1, Content.FurryHurt, null, -300, true);
+            yield return RagFight(f, "НЕ СТУДЕНТ", 13 - s.day * .28f, s.upRag ? 1.6f : 1, Content.FurryHurt, null, -300, true);
             float cx = fightX; if (ragWon) dirtyFace = true;
             if (ragWon)
             {
@@ -229,10 +223,22 @@ namespace Zachetku
             Say("КОМИССИЯ", "Не обращайте на меня внимания. Я просто всё записываю.");
             ShowSlip("Комиссия смотрит на двух следующих студентов: и оплата, и штраф вдвое.", Ui.Blue);
         }
+        IEnumerator FlirtOffer()
+        {
+            canAct = false; RefreshActions(); var st = cur;
+            StudentSays("Подождите! Не надо печать. Давайте обсудим это за чашкой кофе? Я знаю место, где наливают без очереди.");
+            yield return new WaitForSeconds(.9f);
+            yield return Ask("Чашка кофе за зачёт", st.first + " наматывает на палец ленточку от зачётки и смотрит так, будто выучила хотя бы это. Билет при этом лежит вверх ногами.",
+                "«Уговорили». Поставить зачёт за обаяние", "«Кофе пью один, пересдача в январе». Незачёт (нервы +4)", "«Вот методичка, вот час. Потом спрошу честно» (−20 минут)");
+            if (choice == 0) { s.corruption++; verdict = Verdict.Pass; yield break; }
+            if (choice == 1) { s.principle++; Nerves(4); verdict = Verdict.Fail; yield break; }
+            Spend(20); Generator.Prepare(st); s.principle++; StudentSays("Серьёзно? Час? Ладно... Ого, а тут, оказывается, понятно написано. Спрашивайте, я готова.");
+            ShowSlip("Она правда села и прочитала. Задайте вопросы заново и решайте по ответам.", Ui.Green); canAct = true; RefreshActions(); RefreshBook(BookPage.Answers);
+        }
         IEnumerator BribeOffer()
         {
             canAct = false; RefreshActions(); var st = cur;
-            int sum = 600 + s.day * 150;
+            int sum = 600 + s.day * 80;
             StudentSays(PickLine(Content.BribeStart));
             yield return new WaitForSeconds(.9f);
             yield return Ask("Конверт на столе", Generator.Speak(st.first + " пододвигает к вам конверт. Внутри " + sum + " ₽ и " + PickLine(Content.BribeThing) + "." + (s.envelopes > 0 ? " В ящике уже лежит конвертов: " + s.envelopes + ". Капитан Откатов это чует." : " За конвертами следит полиция."), st.female),
@@ -256,15 +262,14 @@ namespace Zachetku
                 case MidEvent.Roach: mids.Add(StartCoroutine(RoachVisit())); break;
                 case MidEvent.Plane: mids.Add(StartCoroutine(PaperPlane())); break;
                 case MidEvent.Blackout: mids.Add(StartCoroutine(BlackoutEvent())); break;
-                case MidEvent.Watcher: mids.Add(StartCoroutine(WatcherVisit())); break;
-                case MidEvent.Tall: mids.Add(StartCoroutine(TallVisit())); break;
+                case MidEvent.Quirk: mids.Add(StartCoroutine(QuirkVisit())); break;
                 default: mids.Add(StartCoroutine(PhoneCall(e))); break;
             }
         }
         void StopMidEvents()
         {
             foreach (var c in mids) if (c != null) StopCoroutine(c);
-            mids.Clear(); ClearDread();
+            mids.Clear(); SetQuirk(Quirk.None);
             if (cat) Destroy(cat); if (roach) Destroy(roach); if (plane) Destroy(plane); if (dark) Destroy(dark.gameObject); if (darkHint) Destroy(darkHint.gameObject); if (choicePanel) Destroy(choicePanel);
             blackout = false; asking = false; pauses = 0; phone.transform.localRotation = Quaternion.identity; phone.color = Color.white;
         }
@@ -352,17 +357,18 @@ namespace Zachetku
             dark = Ui.Centered(Ui.Raw(root, "Dark", Hole(), 0, 0, 5280, 3840));
             Say("ТЕМНОТА", "Свет погас.");
             darkHint = Ui.Txt(root, "Свет погас. Найдите щиток у двери и щёлкните по нему три раза.", 0, 560, SceneW, 60, 27, Ui.Lamp, TextAnchor.MiddleCenter);
-            float t = 0; bool hurt = false; var eyes = new List<Eyes>(); if (s.day >= 2) for (int i = 0; i < 2 + s.day / 2; i++) eyes.Add(NewEyes());
+            float t = 0; bool hurt = false;
             while (fuseHits < 3 && t < 60)
             {
-                t += Time.deltaTime; var p = Pointer(); dark.rectTransform.anchoredPosition = new Vector2(p.x, -p.y); AnimateEyes(eyes);
+                t += Time.deltaTime; var p = Pointer(); dark.rectTransform.anchoredPosition = new Vector2(p.x, -p.y);
                 if (choicePanel && !paused) choicePanel.transform.SetAsLastSibling();   // вопрос, открытый до темноты, тоже
                 if (storyPanel && !paused && !choicePanel) storyPanel.SetAsLastSibling();   // разговор виден и в темноте
-                if (t > 25 && !hurt) { hurt = true; Nerves(-8); Sfx.Play("dread"); darkHint.text = "Кажется, в аудитории стало на одного студента больше. Щиток у двери!"; }
+                if (t > 25 && !hurt) { hurt = true; Nerves(-8); darkHint.text = "Кажется, в аудитории стало на одного студента больше. Щиток у двери!"; }
                 yield return null;
             }
-            blackout = false; foreach (var e in eyes) Destroy(e.r.gameObject); Destroy(dark.gameObject); Destroy(darkHint.gameObject); Sfx.Play("good"); RefreshActions();
+            blackout = false; Destroy(dark.gameObject); Destroy(darkHint.gameObject); Sfx.Play("good"); RefreshActions();
             ShowSlip(PickLine(Content.LightBack), Ui.Lamp);
+            if (s.day >= 2 && quirk == Quirk.None) yield return Strange(PickLine(AllQuirks));   // пока было темно, что-то изменилось
         }
 
         IEnumerator PhoneCall(MidEvent e)
@@ -392,8 +398,7 @@ namespace Zachetku
             }
             else
             {
-                var call = PickLine(e == MidEvent.PhoneBank ? Content.ScamCalls : e == MidEvent.PhoneDead ? Content.DeadCalls : Content.MomCalls);
-                if (e == MidEvent.PhoneDead) { Sfx.Play("breath"); Flicker(.8f); }
+                var call = PickLine(e == MidEvent.PhoneBank ? Content.ScamCalls : e == MidEvent.PhoneOdd ? Content.OddCalls : Content.MomCalls);
                 yield return Ask(call.who, call.text, call.replies.Select(x => x.text).ToArray());
                 var a = call.replies[choice]; int lost = a.money < 0 ? Mathf.Min(-a.money, Mathf.Max(0, s.money)) : 0;
                 if (a.money > 0) Earn(a.money); s.money -= lost; if (a.minutes > 0) Spend(a.minutes); Nerves(a.nerves); if (lost > 0) Sfx.Play("bad");

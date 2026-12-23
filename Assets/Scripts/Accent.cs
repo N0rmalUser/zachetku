@@ -28,6 +28,9 @@ namespace Zachetku
         /// <summary>Письмо: ошибка в большинстве слов, где её можно сделать.</summary>
         public static string Write(string text, int style) { return Break(text, style, .7, .7); }
 
+        /// <summary>Короткий текст, где ошибок вышло мало: ошибка в каждом слове, где её можно сделать.</summary>
+        public static string Thick(string text, int style) { return Break(text, style, 1, 1); }
+
         /// <summary>Сколько слов исходного текста не дошло до читателя целыми.</summary>
         public static int Slips(string clean, string broken) { var words = new HashSet<string>(broken.Split(' ', '\n')); return clean.Split(' ', '\n').Count(w => !words.Contains(w)); }
 

@@ -32,17 +32,32 @@ namespace Zachetku
                 var days = Enumerable.Range(s.endless ? Cycle + 1 : from, s.endless ? 4 : last - from + 1).Where(d => d != s.egorDay).ToArray();
                 s.assistDay = days.Length > 0 ? days[Random.Range(0, days.Length)] : -1;
             }
+            // карантин бывает раз в неделю, студентка с комплиментами один раз; по возможности не в один день с другими событиями
+            bool second = !s.endless && s.day > Content.WeekDays; if (second && s.maskDay > 0 && s.maskDay <= Content.WeekDays) { s.masksWere = true; s.maskDay = 0; }
+            s.maskDay = PlanDay(s.maskDay, from, s.endless || second ? last : Content.WeekDays, s.egorDay, s.assistDay); s.flirtDay = PlanDay(s.flirtDay, from, last, s.maskDay, s.egorDay);
             if (s.egorState == 0 && s.egorDay == Cycle) s.egorState = 1;
+            SecondMonday(); CoatMorning();
+        }
+
+        int PlanDay(int day, int from, int last, params int[] busy)
+        {
+            if (day != 0 && !(s.endless && day < Cycle)) return day;
+            var all = Enumerable.Range(s.endless ? Cycle + 1 : from, s.endless ? 4 : last - from + 1).ToArray(); var free = all.Where(d => !busy.Contains(d)).ToArray(); if (free.Length == 0) free = all;
+            return free.Length > 0 ? free[Random.Range(0, free.Length)] : -1;
         }
 
         /// <summary>Объявления дня: в вестнике и на странице правил.</summary>
         List<string> Bulletins()
         {
             var l = new List<string>();
+            if (MaskDay) l.Add("<b>Карантин на один день.</b> Все приходят в масках, половины лица не видно. Маску можно попросить снять: кнопка на пульте, три минуты. Глаза и руки видны в лупу и так.");
+            if (s.flirtDay == Cycle) l.Add("<b>Из курилки:</b> одна четверокурсница три вечера учила не билеты, а комплименты преподавателю. Говорят, выучила хорошо.");
             if (EgorDay) l.Add("<b>Староста Егор Креветкин потерял документы на стипендию всего потока.</b> Пока их нет, кафедра платит за каждого студента вдвое меньше: " + Pay / 2 + " ₽. Папка розовая. Нашедшему вернут всё удержанное.");
             else if (FolderDay) l.Add("<b>Розовую папку Креветкина видели в вашей аудитории.</b> Поглядывайте на стол: внутри стипендия и ваши " + s.egorDebt + " ₽.");
             if (AssistDay) l.Add("<b>На день к вам приставлен ассистент Аркадий.</b> Обводит на бумагах всё, что ему кажется: фиолетовым — «нарушение», бирюзовым — «порядок». Ошибается примерно через раз, проверяйте.");
             if (s.envelopes > 0) l.Add("<b>Полиция интересуется конвертами на кафедрах.</b> На вас их " + s.envelopes + ", всего " + s.dirty + " ₽. Ждите гостя.");
+            if (!s.endless && (s.day == 10 || s.day == 11) && s.tail == 1) l.Add("<b>Профессор Незабудкин третий час требует в читальном зале методичку Незабудкина.</b> Методичка на руках. У Незабудкина.");
+            if (!s.endless && s.day == Content.Days && s.tail == 3) l.Add("<b>Дипломы с подписью А. Л. Незабудкина признаны недействительными.</b> Список на трёх страницах, вы на второй. За новый бланк с вас удержат 300 ₽.");
             return l;
         }
 
@@ -56,10 +71,12 @@ namespace Zachetku
         string HalfNote { get { return EgorDay ? " (половина: спасибо Егору)" : ""; } }
 
         // ---------------------------------------------------------------- между студентами
-        int policeIn; bool egorComes; Image folder; int assistRight, assistTotal;
+        int policeIn, egorHelpIn; bool egorComes; Image folder; int assistRight, assistTotal;
         void StartWeekEvents()
         {
+            egorHelpIn = s.egorHelp > 0 ? 2 : -1;   // долг за креветки мог остаться со вчера
             egorComes = false; folder = null; assistRight = assistTotal = 0;
+            if (!s.endless && s.day == Content.Days && s.tail == 3) { s.money -= 300; dayFines += 300; RefreshStatus(); }
             policeIn = s.envelopes > 0 ? Random.Range(2, 4) : -1;   // за вчерашние конверты придут обязательно
         }
         IEnumerator MorningVisits()
@@ -70,7 +87,10 @@ namespace Zachetku
         IEnumerator Between(bool afterStudent)
         {
             if (over) yield break;
+            if (afterStudent && dayServed == 2) PairSlip();
             if (afterStudent && policeIn > 0) policeIn--;
+            if (afterStudent && egorHelpIn > 0) egorHelpIn--;
+            if (egorHelpIn == 0 && s.egorHelp > 0) { egorHelpIn = -1; yield return StoryScene("egor3"); }
             if (egorComes) { egorComes = false; yield return StoryScene("egor2"); }
             if (policeIn == 0 && s.envelopes > 0 && !over) { policeIn = -1; yield return StoryScene("police"); }
             if (afterStudent && FolderDay && !folder && dayServed >= 2) LayFolder();
@@ -100,7 +120,7 @@ namespace Zachetku
             yield return Enter("egor");
             yield return Line(Egor, "Здравствуйте! Только вы не сердитесь. Помните папку со стипендиями? Розовую? На весь поток?");
             yield return Line(Egor, "Вот я её вчера ещё помнил, где положил. А сегодня уже только помню, что положил.");
-            yield return Pick("«Креветкин. Как можно потерять двести стипендий?»", "«Ищите. Под каждым стулом»", "Молча посмотреть на тряпку (нервы +3)");
+            yield return Pick("«Креветкин. Как можно потерять двести стипендий?»", "«Ищите. Под каждым стулом»", "Молча снять очки и долго их протирать (нервы +3)");
             if (picked == 0) yield return Line(Egor, "По одной я бы не смог. А все сразу — очень легко!");
             else if (picked == 1) yield return Line(Egor, "Я искал под своим! Там было хорошо, я час просидел.");
             else { Nerves(3); yield return Line(Egor, "Я понял. Я уже ухожу. Я уже почти в коридоре."); }
@@ -112,22 +132,48 @@ namespace Zachetku
         {
             yield return Enter("egor");
             yield return Line(Egor, "Папка! Моя папочка! Так вот же она! Я её у вас и оставил, чтобы не потерять!");
-            yield return Line(Egor, "Правда, смешно получилось? Двести человек который день едят одну гречку. Ха-ха. Вы почему папку так держите?");
-            yield return Pick("Объяснить Егору папкой, что такое ответственность", "Молча отдать папку (нервы +4)", "Отправить извиняться перед всей очередью (нервы +8, −10 минут)");
+            yield return Line(Egor, "Я понимаю, что виноват. Двести человек который день едят одну гречку. Говорите, что делать, я на всё согласен.");
+            yield return Pick("Отчитать по всей форме (нервы +12)", "Пусть перепишет ведомость от руки (премия больше, −10 минут)", "Простить за коробку креветок (нервы +4)");
+            int back = s.egorDebt + 300; s.egorState = 2; s.egorDebt = 0;
             if (picked == 0)
             {
-                storyPanel.gameObject.SetActive(false); weapon = "folder"; RagWithActor(); yield return RagFight(student, Egor, 11, 1, Content.EgorHurt, null); RestoreActor(faceIdle); storyPanel.gameObject.SetActive(true);
-                if (over) yield break;
-                if (ragWon) { Nerves(20); yield return Line(Egor, "Всё! Всё понял! Документы — это святое! Я себе на лбу напишу! Чернильным!"); Note("Папка нашлась. Егор всё понял: вы объяснили папкой. Нервы +20."); }
-                else { Nerves(6); yield return Line(Egor, "Мимо! Мимо! Я на физкультуру зато хожу! Простите меня, пожалуйста!"); Note("Папка нашлась. Егор увернулся, но извинился."); }
+                Nerves(12); yield return Line(Egor, "Да. Согласен. Да. Это было безответственно. Можно я запишу? Вы очень складно говорите.");
+                Note("Папка нашлась. Вы отчитали Егора, он всё законспектировал.");
             }
-            else if (picked == 1) { Nerves(4); s.principle++; yield return Line(Egor, "И всё? Даже не накричите? Мне теперь ещё стыднее."); Note("Папка нашлась. Вы отдали её Егору молча. Ему стыдно до сих пор."); }
-            else { Nerves(8); Spend(10); yield return Line(Egor, "Перед всей? Там Гоша стоит, он обниматься полезет!"); Note("Папка нашлась. Егор извинился перед всей очередью."); }
-            int back = s.egorDebt + 300; s.egorState = 2; s.egorDebt = 0; Earn(back); Sfx.Play("coin");
-            yield return Line(Egor, "Бухгалтерия вернула вам всё, что удержала. И премию за находку. Я расписался! Кажется, в той графе."); yield return Leave(true);
+            else if (picked == 1)
+            {
+                Spend(10); s.principle++; back += 400; Sfx.Play("paper"); yield return Line(Egor, "От руки? Всю? Хорошо. Я выведу каждую букву. Так её хотя бы не жалко будет беречь.");
+                yield return Line(Egor, "Готово! Бухгалтерия плакала от красоты. Сказали, вам за это полагается сверху.");
+                Note("Папка нашлась. Егор переписал ведомость от руки, без единой ошибки.");
+            }
+            else
+            {
+                Nerves(4); s.egorHelp = 1; egorHelpIn = !s.endless && s.day >= Content.Days ? 1 : 2;
+                yield return Line(Egor, "Креветок? Это мы можем, это у нас семейное. Вот. Тигровые. И я ваш должник, я такое помню. Честно, помню!");
+                Note("Папка нашлась. Вы простили Егора за коробку креветок. Он обещал помочь.");
+            }
+            Earn(back); Sfx.Play("coin");
+            yield return Line(Egor, "Бухгалтерия вернула вам всё, что удержала. И премию за находку. Я теперь папку на верёвочке ношу."); yield return Leave(true);
             ShowSlip("Стипендии спасены. Вам вернули удержанное и премию: +" + back + " ₽.", Ui.Green);
         }
-        string weapon = "rag"; string keepActor;
+        /// <summary>Прощённый Егор возвращает долг: теряет ваш выговор, а если выговоров нет, приносит деньги.</summary>
+        IEnumerator EgorHelps()
+        {
+            s.egorHelp = 0;
+            yield return Enter("egor");
+            yield return Line(Egor, "Это снова я. Без папки, не пугайтесь. То есть с папкой, но она на месте. Я долг отдать.");
+            if (s.strikes > 0)
+            {
+                s.strikes--; Sfx.Play("good"); yield return Line(Egor, "Я относил в деканат бумаги, и там был ваш выговор. Так вот, я его потерял. У меня это очень хорошо получается.");
+                Note("Егор вернул долг: потерял в деканате ваш выговор."); yield return Leave(true); ShowSlip("Одним выговором меньше: " + s.strikes + " из " + StrikeLimit + ".", Ui.Green);
+            }
+            else
+            {
+                Earn(600); Sfx.Play("coin"); yield return Line(Egor, "Хотел потерять ваш выговор, а у вас их нет! Тогда вот: поток скинулся вам на чай. Я всё донёс, пересчитайте.");
+                Note("Егор вернул долг: поток скинулся вам на чай."); yield return Leave(true); ShowSlip("Поток скинулся вам на чай: +600 ₽.", Ui.Green);
+            }
+        }
+        string keepActor;
         /// <summary>Готовит посетителя к бою: якорь в центр, моргание выключено.</summary>
         void RagWithActor() { keepActor = actor; actor = null; Ui.Centered(student); }
         void RestoreActor(Texture face)

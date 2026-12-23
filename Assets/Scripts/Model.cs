@@ -30,6 +30,10 @@ namespace Zachetku
             if (eyes != o.eyes) n++;
             if (nose != o.nose) n++;
             if (mark != o.mark) n++;
+            if (iris != o.iris) n++;
+            if (brows != o.brows) n++;
+            if (mouth != o.mouth) n++;
+            if (skin != o.skin) n++;
             return n;
         }
     }
@@ -38,6 +42,7 @@ namespace Zachetku
     {
         public string text, right;
         public string[] wrong;
+        public string[] near;           // неверные, но похожие на правду: сосед по веку, перепутанные цифры
         public Question(string text, string right, params string[] wrong) { this.text = text; this.right = right; this.wrong = wrong; }
     }
 
@@ -48,11 +53,18 @@ namespace Zachetku
         public Question[] questions;
     }
 
+    /// <summary>Один из трёх ответов студента. Знает ли он его, решено заранее, а вопрос выбирает преподаватель.</summary>
     public class Asked
     {
-        public Question question;
+        public Question question;       // пусто, пока не спросили
         public string answer;
-        public bool correct, done;
+        public bool correct;
+        public int slip;                // какой из неверных ответов он выдаст, если не знает
+        public string said;             // готовая фраза вместо ответа: комплимент
+        public bool done { get { return question != null; } }
+        public void Put(Question q) { question = q; answer = said ?? (correct ? q.right : Wrong(q)); }
+        /// <summary>Неверный ответ: чаще похожий на правду, реже нелепый.</summary>
+        string Wrong(Question q) { var from = q.near != null && slip % 100 < 65 ? q.near : q.wrong; return from[slip / 100 % from.Length]; }
     }
 
     /// <summary>Справка о переводе в другую группу.</summary>
@@ -72,12 +84,24 @@ namespace Zachetku
         public string workTopic, workAuthor, workText;
         public int aiPercent;
         public Asked[] asked;
-        public List<Question> book;     // что открыто в методичке, пока студент у стола
+        public List<Question> book;     // вопросы в методичке: спросить можно любые три
+        /// <summary>Задаёт вопрос. null, если три ответа уже получены или об этом уже спрашивали.</summary>
+        public Asked Ask(Question q)
+        {
+            if (!CanAsk(q)) return null;
+            foreach (var a in asked) if (!a.done) { a.Put(q); return a; }
+            return null;
+        }
+        public bool CanAsk(Question q) { return AsksLeft > 0 && !Array.Exists(asked, a => a.question == q); }
+        public int AsksLeft { get { int n = 0; foreach (var a in asked) if (!a.done) n++; return n; } }
         public EyesState eyes; public TeethState teeth; public HandsState hands;
         public bool earpiece, bribe, bought, vip;
+        public int mask = -1; public bool maskDown;   // карантин: какая маска и спущена ли она
+        public string[] archive; public string breakNote; public Verdict script;   // листок из архива: прошлые годы и что записано на этот
+        public bool flirt;              // не учила, зато подготовила комплименты
         public Certificate certificate;
         // Особый студент: свои реплики (привет, фото, группа, работа, сдал, не сдал), бумаги и причина отказа
-        public bool gosha;
+        public bool gosha, library;
         // студент по обмену: без отчества, говорит и пишет с ошибками, это не нарушение
         public string country; public int accent, slips; public bool Foreign { get { return country != null; } }
         public string[] lines;
@@ -93,7 +117,7 @@ namespace Zachetku
     }
 
     public enum ItemKind { Student, Story, Furry, Coffee, Fire, Inspector }
-    public enum MidEvent { None, Cat, Blackout, PhoneBank, PhoneMom, PhoneDean, Roach, Plane, Watcher, Tall, PhoneDead }
+    public enum MidEvent { None, Cat, Blackout, PhoneBank, PhoneMom, PhoneDean, Roach, Plane, Quirk, PhoneOdd }
 
     public class QueueItem
     {
@@ -119,10 +143,27 @@ namespace Zachetku
         public bool secret, key, suit, ears, bleach, veraGone;
         // Егор: день потери (0 — ещё не решено), 0 не терял / 1 потерял / 2 папка найдена, с какого дня папка на столе, сколько вам недоплатили
         public int egorDay, egorState, egorFound, egorDebt, assistDay;
+        public int egorHelp;            // 1 — Егор прощён и должен вам услугу
         // конверты, о которых ещё не спросила полиция: сколько их и на какую сумму; сколько раз давали откат
         public int envelopes, dirty, kickbacks;
+        public int maskDay, flirtDay;   // карантин и студентка с комплиментами: 0 — день ещё не выбран
+        public int noticed, missed;     // странности в аудитории: замечено и пропущено
+        // три линии, 0 — ещё не было. Пальто: 1 зачётка у вас, 2 вернули в карман, 3 бюро находок; номерок: 1 взяли, 2 крючок вырван; день последней чужой записи
+        public int coat, coatEnd, coatNote;
+        public int tail;                // Незабудкин: 1 назначен на субботу, 2 расписались не глядя, 3 отказали, 4 сдал, 5 не сдал
+        public int pair;                // Митя и Тася: 1 обещали помочь, 2 отказали, 3 нашлись, 4 объявление ушло в деканат, 5 нашлись сами
+        public int cycle, breaks, obeyed;   // который раз идёт эта неделя; решений вопреки архиву и как в архиве
+        public int krug; public bool hired; // Круглов: 1 говорит как всегда, 2 сбился; приказ подписан
         public string ending = "";
         public List<string> notes = new List<string>();
         public bool upBattery, upCoffee, upRag, upLoupe;
+        // вторая неделя: сколько раз подписан журнал «Сто процентов»; запасной: 1 учили, 2 хочет увидеть снег, 3 выгнали;
+        // Семёныч: 1 ключ взят, 2 ключ у декана, 3 отказали; о чём газета Веры: 1 фамилии, 2 проценты, 3 погода
+        public int att, spare, sem, press;
+        public bool lesha, basement, masksWere, mondayAgain;
+        // сверка ведомости: с фамилией на реферате, с вариантом, с группой; проверка устных ответов
+        public bool upWork, upVariant, upGroup, upAnswers;
+        // расходники на столе
+        public int tea = 1, choco = 1, drops, plugs;
     }
 }

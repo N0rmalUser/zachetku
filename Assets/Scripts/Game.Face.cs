@@ -23,7 +23,7 @@ namespace Zachetku
             faceBack = Ui.Img(faceFrame, null, 6, 6, FaceSize, FaceSize, Ui.Hex(0x33423c));
             faceBack.gameObject.AddComponent<RectMask2D>();
             faceBody = Ui.Rect(faceBack.transform, "Me", 0, 0, FaceSize, FaceSize);
-            foreach (var n in new[] { "suit", "face", "bags", "stubble", "white", "veins", "pupil", "lid", "hair", "brow", "glasses", "mouth", "dirt", "fur" })
+            foreach (var n in new[] { "suit", "face", "bags", "stubble", "white", "veins", "pupil", "lid", "hair", "brow", "glasses", "mouth", "mask", "dirt", "fur" })
                 faceLayers[n] = Ui.Img(faceBody, null, 0, 0, FaceSize, FaceSize);
             faceLayers["sweat"] = Ui.Img(faceBody, "me_sweat", 0, 0, 10 * FacePixel, 12 * FacePixel);
             Ui.Img(faceBack.transform, null, 0, FaceSize - 26, FaceSize, 26, new Color(.07f, .08f, .08f, .86f));
@@ -78,6 +78,7 @@ namespace Zachetku
             Layer("hair", nerves > 60 ? "hair0" : nerves > 25 ? "hair1" : "hair2");
             Layer("glasses", nerves <= 25 || r == "fight" ? "glasses_askew" : "glasses");
             int week = s.endless ? 1 + s.wave : s.day; Layer("stubble", week >= 5 ? "stubble2" : week >= 3 ? "stubble1" : null);   // бриться некогда
+            Layer("mask", MaskDay ? "mask" : null);
             Layer("dirt", dirtyFace ? "dirt" : null); Layer("fur", furryFace ? "fur" : null);
 
             // бледнеет от нервов, краснеет в драке

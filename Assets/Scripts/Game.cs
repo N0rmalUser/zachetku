@@ -13,7 +13,7 @@ namespace Zachetku
         static string SaveKey = "zachetku.save";
         const int DayStart = 9 * 60, DayEnd = 17 * 60, Pay = 350;
         // Сложность: спокойно, как положено, строго
-        static readonly int[] StrikeLimits = { 9, 6, 4 };
+        static readonly int[] StrikeLimits = { 14, 10, 6 };
         static readonly float[] MinuteLengths = { 1.4f, .9f, .65f };   // сколько реальных секунд длится игровая минута
         int StrikeLimit { get { return StrikeLimits[s.mode]; } }
         float SecondsPerMinute { get { return MinuteLengths[s.mode]; } }
@@ -32,7 +32,7 @@ namespace Zachetku
 
         void Awake()
         {
-            Application.targetFrameRate = 60; Time.timeScale = 1; Cursor.visible = true;   // сюда же приходит выход в меню
+            Application.targetFrameRate = Web.On ? -1 : 60; Time.timeScale = 1; Cursor.visible = true;   // сюда же приходит выход в меню
             BuildRoot();
             Sfx.Init(gameObject); LoadSettings();
             BuildHud();
@@ -41,7 +41,8 @@ namespace Zachetku
         {
             while (true)
             {
-                yield return TitleScreen();
+                if (!again) yield return TitleScreen();
+                again = false;
                 yield return Week();
             }
         }
@@ -58,6 +59,7 @@ namespace Zachetku
             }
             while (s.day <= Content.Days)
             {
+                if (s.day == 1 && !s.hired) yield return OrderScreen();
                 PlanWeek(); Save();
                 morning = true; yield return BriefingScreen(); morning = false;
                 yield return Shift();
@@ -79,10 +81,11 @@ namespace Zachetku
         {
             var gen = new Generator(seed != 0 ? seed + s.day : System.Environment.TickCount, decks);
             queue = gen.BuildDay(s.day, s.endless ? s.wave : 0); bookQuestions = queue.First(q => q.student != null).student.book;
-            clock = DayStart; mistakesToday = dayIncome = dayFines = dayServed = inspectorLeft = 0; pauses = 0;
+            if (s.flirtDay == Cycle) queue.Insert(queue.FindIndex(q => q.kind == ItemKind.Student) + 1 + Random.Range(1, 3), new QueueItem { kind = ItemKind.Student, student = gen.MakeFlirt(s.day) });
+            lastHello = null; echoed = false; HandOutMasks(); clock = DayStart; noticedToday = missedToday = mistakesToday = dayIncome = dayFines = dayServed = inspectorLeft = 0; pauses = 0;
             detectorCharges = s.upBattery ? 5 : 3;
             queueLeft = queue.Count(q => q.kind == ItemKind.Student);
-            SetupShift(); StartWeekEvents();
+            SetupShift(); PlaceCoat(); StartWeekEvents(); StartNerves();
             shiftOn = true; Sfx.Loop(s.day >= 4 ? "gloom" : "ambient", .5f);
             yield return Fade(0);
             yield return MorningVisits();
@@ -92,7 +95,7 @@ namespace Zachetku
                 if (clock >= DayEnd || over) break;
                 switch (item.kind)
                 {
-                    case ItemKind.Story: played.Add(item); yield return StoryScene(item.story); break;
+                    case ItemKind.Story: played.Add(item); if (StoryReady(item.story)) yield return StoryScene(item.story); break;
                     case ItemKind.Student: yield return Serve(item); break;
                     case ItemKind.Furry: yield return FurryVisit(); break;
                     case ItemKind.Coffee: yield return CoffeeVisit(); break;
@@ -104,12 +107,12 @@ namespace Zachetku
             }
             if (AssistDay && !over && assistTotal > 0) yield return StoryScene("assist2");
             // Сюжет не пропадает, даже если день кончился раньше
-            foreach (var item in queue) if (item.story != null && !played.Contains(item) && !over) yield return StoryScene(item.story);
+            foreach (var item in queue) if (item.story != null && !played.Contains(item) && !over && StoryReady(item.story)) yield return StoryScene(item.story);
             if (s.day == Content.Days && !over && !s.endless) { StopMidEvents(); yield return StoryScene("finale"); }
             shiftOn = false;
             if (!over && s.ending == "") Say("ЗВОНОК", queueLeft > 0 ? "17:00. Остальные придут на пересдачу: " + queueLeft + "." : "Очередь кончилась. Можно идти домой.");
             yield return new WaitForSeconds(over || s.ending != "" ? .8f : 1.8f);
-            StopMidEvents();
+            StopMidEvents(); CalmDown();
             Sfx.Loop(null, 0);
             yield return Fade(1);
             inspector.gameObject.SetActive(false);
@@ -122,18 +125,19 @@ namespace Zachetku
             Sfx.Play("steps");
             yield return SlideStudent(-420, 0, .7f);
             LayDocuments(cur);
-            StudentSays(cur.lines != null ? (s.goshaPassed && s.day > 1 ? "Тот зачёт в деканате аннулировали. " : "") + cur.lines[0] : PickLine(IsDouble(cur) ? Content.HelloDouble : cur.Foreign ? Content.HelloForeign : Content.Hello));
+            ShowHands(cur);
+            StudentSays(cur.lines != null ? (cur.gosha && s.goshaPassed && s.day > 1 ? "Тот зачёт в деканате аннулировали. " : "") + cur.lines[0] : Greeting(cur, PickLine(MaskDay && !cur.Foreign && Random.value < .5f ? Content.HelloMask : IsDouble(cur) ? Content.HelloDouble : cur.Foreign ? Content.HelloForeign : Content.Hello)));
             if (NeedTutorial) yield return Tutorial();
             if (cur.vip) ShowSlip("Это тот самый протеже декана: " + cur.ShortName, Ui.Lamp);
+            if (cur.archive != null) ShowSlip("Зина приложила листок из архива. В нём прошлые годы. Решать всё равно вам, по сегодняшнему.", Ui.Lamp);
             AssistMarks(cur); canAct = true; RefreshActions();
             if (item.mid != MidEvent.None) StartMid(item.mid);
             while (verdict == Verdict.None && !over) yield return null;
             canAct = false; RefreshActions();
             if (over) yield break;
             yield return StampAnimation(verdict);
-            Judge(cur, verdict);
+            Judge(cur, verdict); Strain(2.5f + .12f * s.day + (verdict == Verdict.Security ? 1.5f : 0));   // каждый приём чего-то стоит
             queueLeft--; dayServed++;
-            if (IsDouble(cur) && verdict == Verdict.Security) yield return DoubleReveal(); else if (IsDouble(cur) && verdict == Verdict.Pass) stareUntil = Time.time + 3;
             ClearDocuments();
             yield return new WaitForSeconds(.9f);
             Sfx.Play("steps", .7f);
@@ -163,6 +167,7 @@ namespace Zachetku
                 s.corruption++; s.dean++; Earn(900); Sfx.Play("coin");
                 ShowSlip("Декан доволен. +900 ₽ в конверте. В ведомости стало на одну ложь больше.", Ui.Lamp); return;
             }
+            if (st.archive != null && JudgeArchived(st, v, k)) return;
             if (v == st.Expected)
             {
                 s.correctTotal++; int got = EarnPay(k); Sfx.Play("good"); React("glad", 1.2f);
@@ -204,12 +209,13 @@ namespace Zachetku
         static T PickLine<T>(T[] a) { return lines.Draw(lineRandom, a); }
 
         // ---------------------------------------------------------------- действия игрока
+        /// <summary>Вопрос из методички по его номеру в списке, считая с нуля.</summary>
         void AskQuestion(int i)
         {
-            if (!canAct || cur.asked[i].done) return;
-            var a = cur.asked[i]; a.done = true; Spend(4);
+            if (!canAct || i >= cur.book.Count) return;
+            var a = cur.Ask(cur.book[i]); if (a == null) return; Spend(4); if (!a.correct) Strain(1);
             StudentSays(a.answer, a.question.text, true);
-            RefreshActions(); RefreshBook(BookPage.Answers);
+            RefreshBook(BookPage.Answers); RefreshActions();
         }
         void AskPhoto()
         {
@@ -234,15 +240,10 @@ namespace Zachetku
             var pool = cur.flaws.Contains(Flaw.ForeignWork) ? Content.WorkForeign : cur.flaws.Contains(Flaw.AiWork) ? (cur.Foreign ? Content.WorkAiForeign : Content.WorkAi) : cur.flaws.Contains(Flaw.Variant) ? Content.WorkVariant : cur.Foreign ? Content.WorkOkForeign : Content.WorkOk;
             StudentSays(cur.lines != null ? cur.lines[3] : PickLine(pool), PickLine(Content.AskWorkLines));
         }
-        void Inspect(int what)
-        {
-            if (!canAct || s.day < 3) return; Spend(4);
-            var t = what == 0 ? Portrait.CloseEyes(cur.look, cur.eyes) : what == 1 ? Portrait.CloseTeeth(cur.look, cur.teeth) : Portrait.Closeup("close_hands_" + cur.hands.ToString().ToLowerInvariant(), cur.look.skin);
-            ShowCloseup(t, what == 0 ? "ГЛАЗА" : what == 1 ? "ЗУБЫ" : "РУКИ");
-        }
         void Stamp(Verdict v)
         {
             if (!canAct) return;
+            if (v == Verdict.Fail && cur.flirt) { StartCoroutine(FlirtOffer()); return; }
             if (v == Verdict.Fail && cur.bribe) { cur.bribe = false; StartCoroutine(BribeOffer()); return; }
             verdict = v;
         }
@@ -253,11 +254,12 @@ namespace Zachetku
             if (Layout.Measure(((RectTransform)canvas.transform).rect.size)) Arrange();
             AnimateHud();
             if (!shiftOn || paused) return;
-            if (pauses == 0) clock = Mathf.Min(DayEnd, clock + Time.deltaTime / SecondsPerMinute);
+            if (pauses == 0) { clock = Mathf.Min(DayEnd, clock + Time.deltaTime / SecondsPerMinute); Strain(Time.deltaTime / SecondsPerMinute / 45); }
             RefreshClock();
             if (canAct && pauses == 0)
             {
-                for (int i = 0; i < 3; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) AskQuestion(i);
+                if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Q)) ToggleLens();
+                for (int i = 0; i < Generator.BookSize; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) AskQuestion(i);
                 if (Input.GetKeyDown(KeyCode.Tab)) RefreshBook((BookPage)(((int)page + 1) % 4));
             }
         }

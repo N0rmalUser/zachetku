@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using UnityEngine;
@@ -11,7 +12,7 @@ namespace Zachetku
     {
         enum BookPage { Rules, Answers, Ai, Inspect }
         BookPage page;
-        RectTransform docs, card, work, sheet, book, cert;
+        RectTransform docs, card, work, sheet, book, cert; RawImage photoPic; Transform rows_;
         ScrollText bookView; Student bookOf; Text workBody, detectorText;
         readonly Image[] tabs = new Image[4];
         bool detectorUsed;
@@ -19,16 +20,14 @@ namespace Zachetku
         void BuildDesk()
         {
             foreach (Transform t in desk) Destroy(t.gameObject);
-            card = work = cert = null; detectorUsed = false;
+            card = work = cert = archive = null; detectorUsed = false;
             docs = Ui.Rect(desk, "Docs", 0, 0, desk.sizeDelta.x, desk.sizeDelta.y);
 
             // ведомость: кого сегодня ждём
             sheet = Doc("paper", 452, 12, 368, 330);
             Ui.Txt(sheet, "ВЕДОМОСТЬ", 0, 10, 368, 28, 22, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, FontStyle.Bold);
             Ui.Txt(sheet, Today.name + ", " + Content.Date(s.day), 0, 36, 368, 24, 18, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif);
-            var rows = queue.Where(q => q.kind == ItemKind.Student).Select(q => q.student).OrderBy(x => x.last).ToList();
-            Row(66, "Студент", "Группа", "Вар.", true);
-            for (int i = 0; i < rows.Count; i++) Row(94 + i * (rows.Count > 8 ? 25 : 28), rows[i].ShortName, rows[i].listGroup, rows[i].listVariant.ToString(), false);
+            FillSheet(false);
 
             // методичка преподавателя
             book = Doc("book", 432, 354, 392, 716);
@@ -54,7 +53,7 @@ namespace Zachetku
             if (book)
             {
                 book.anchoredPosition = new Vector2(WorkW + 20, -354); book.sizeDelta = new Vector2(BookW, 716 + Layout.Tall); 
-                float k = BookW / 392; bookView.at.x = 30 * k; bookView.Resize(342 * k, 616 + Layout.Tall);   // поля обложки растут вместе с книгой
+                float k = BookW / 392; bookView.at.x = 30 * k; bookView.Resize(342 * k, 616 + Layout.Tall); PlaceZones();   // поля обложки растут вместе с книгой
                 float[] x = { 24, 126, 220, 284 }; for (int i = 0; i < 4; i++) tabs[i].rectTransform.anchoredPosition = new Vector2(x[i] + 24 * (k - 1), -24);
             }
             if (folder) folder.rectTransform.anchoredPosition = FolderPlace;
@@ -68,14 +67,31 @@ namespace Zachetku
             for (int i = 0; i < workHead.Length; i++) workHead[i].sizeDelta = new Vector2(new[] { 412, 380, 364, 364 }[i] + e, workHead[i].sizeDelta.y);
             workBody.rectTransform.sizeDelta = new Vector2(356 + e, 560 + Layout.Tall);
             detectorText.rectTransform.sizeDelta = new Vector2(364 + e, 36); detectorText.rectTransform.anchoredPosition = new Vector2(24, -696 - Layout.Tall);
+            if (archive) archive.anchoredPosition = new Vector2(26, -ArchiveY);
+        }
+        /// <summary>Строки ведомости; extra — с фамилией, которой утром не было.</summary>
+        void FillSheet(bool extra)
+        {
+            if (rows_) Destroy(rows_.gameObject);
+            rows_ = Ui.Rect(sheet, "Rows", 0, 0, 368, 330); rowAt.Clear();
+            var l = queue.Where(q => q.kind == ItemKind.Student).Select(q => new[] { q.student.ShortName, q.student.listGroup, q.student.listVariant.ToString() }).ToList();
+            if (extra) l.Add(PickLine(Content.ExtraNames));
+            l = l.OrderBy(x => x[0]).ToList(); float step = Mathf.Min(28, 212f / l.Count);
+            Row(66, "Студент", "Группа", "Вар.", true);
+            for (int i = 0; i < l.Count; i++)
+            {
+                Row(94 + i * step, l[i][0], l[i][1], l[i][2], false); rowAt[l[i][0]] = new Vector2(95 + i * step, step - 1);
+                Ui.Img(rows_, null, 16, 94 + i * step, 336, step, Color.clear, true).gameObject.AddComponent<Button>().onClick.AddListener(extra && l[i][2] == "0" ? (UnityEngine.Events.UnityAction)(() => LookAt(Quirk.Name)) : () => { });
+            }
+            RefreshChecks();
         }
         void Row(float y, string a, string b, string c, bool head)
         {
             var st = head ? FontStyle.Bold : FontStyle.Normal;
-            Ui.Txt(sheet, a, 20, y, 186, 28, 19, Ui.Ink, TextAnchor.MiddleLeft, Ui.Serif, st);
-            Ui.Txt(sheet, b, 210, y, 84, 28, 19, Ui.Ink, TextAnchor.MiddleLeft, Ui.Serif, st);
-            Ui.Txt(sheet, c, 300, y, 50, 28, 19, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, st);
-            Ui.Img(sheet, null, 16, y + 27, 336, 1, new Color(.2f, .15f, .1f, .35f));
+            Ui.Txt(rows_, a, 20, y, 186, 28, 19, Ui.Ink, TextAnchor.MiddleLeft, Ui.Serif, st);
+            Ui.Txt(rows_, b, 210, y, 84, 28, 19, Ui.Ink, TextAnchor.MiddleLeft, Ui.Serif, st);
+            Ui.Txt(rows_, c, 300, y, 50, 28, 19, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, st);
+            Ui.Img(rows_, null, 16, y + 27, 336, 1, new Color(.2f, .15f, .1f, .35f));
         }
         RectTransform Doc(string sprite, float x, float y, float w, float h)
         {
@@ -85,12 +101,13 @@ namespace Zachetku
             return r;
         }
 
-        const string RightColor = "#1c4f27", WrongColor = "#b01e1e";   // верно, неверно
+        const string RightColor = "#1c4f27", WrongColor = "#b01e1e";   // верно, неверно: красит только купленный ключ к ответам
 
         void RefreshBook(BookPage p)
         {
             bool keep = page == p && bookOf == cur; page = p; bookOf = cur;
             for (int i = 0; i < 4; i++) tabs[i].color = i == (int)p ? Ui.Lamp : Ui.Hex(0xb8ab88);
+            foreach (var z in askZones) Destroy(z.Value.gameObject); askZones.Clear(); zoneEnds.Clear();
             var b = new StringBuilder();
             if (p == BookPage.Ai) b.Append(Content.AiGuide);
             else if (p == BookPage.Inspect) b.Append(s.secret ? Content.InspectGuide.Replace("Не студент. Схватить тряпку и бить, пока не уйдёт.", "<color=#34507a>Зачёркнуто вашей рукой: это студенты, они прячутся. Выпускать через запасной выход.</color>") : Content.InspectGuide);
@@ -109,33 +126,61 @@ namespace Zachetku
             }
             else
             {
-                b.Append("<b>").Append(Today.name.ToUpper()).Append(": ВЕРНЫЕ ОТВЕТЫ</b>\n\n");
                 if (cur != null) bookQuestions = cur.book;
+                b.Append("<b>").Append(Today.name.ToUpper()).Append(cur == null ? ": ВЕРНЫЕ ОТВЕТЫ" : cur.AsksLeft > 0 ? ": СПРОСИТЕ ЕЩЁ " + cur.AsksLeft : ": ВСЁ СПРОСИЛИ").Append("</b>"); if (cur != null) b.Append(cur.AsksLeft == 3 ? "\nЩёлкните по любым трём вопросам." : s.upAnswers ? "\nНеверный ответ отмечен красным." : "\n► уже спросили. Сверьте ответ сами."); zoneEnds.Add(b.Length); b.Append("\n\n");
+                int n = 0;
                 foreach (var q in bookQuestions)
                 {
-                    var asked = cur != null ? cur.asked.FirstOrDefault(a => a.done && a.question == q) : null; bool wrong = asked != null && !asked.correct;
-                    b.Append(wrong ? "<color=" + WrongColor + ">" : "").Append(asked != null ? "► " : "").Append(q.text).Append(wrong ? "</color>" : "").Append("\n<b><color=" + RightColor + ">").Append(q.right).Append("</color></b>\n\n");
+                    var asked = cur != null ? cur.asked.FirstOrDefault(a => a.done && a.question == q) : null; bool wrong = s.upAnswers && asked != null && !asked.correct;
+                    b.Append(wrong ? "<color=" + WrongColor + ">" : "").Append(++n).Append(asked != null ? ". ► " : ". ").Append(q.text).Append(wrong ? "</color>" : "").Append("\n<b><color=" + RightColor + ">").Append(q.right).Append("</color></b>"); zoneEnds.Add(b.Length); b.Append("\n\n");
+                    if (cur != null) askZones.Add(new KeyValuePair<Question, Button>(q, MakeZone(q)));
                 }
             }
-            bookView.Set(b.ToString(), keep);
+            bookView.Set(b.ToString(), keep); PlaceZones();
+        }
+
+        // Щелчок по вопросу в методичке задаёт его. Поверх текста лежат полупрозрачные кнопки и прокручиваются вместе с ним.
+        readonly List<KeyValuePair<Question, Button>> askZones = new List<KeyValuePair<Question, Button>>();
+        readonly List<int> zoneEnds = new List<int>();   // где в тексте кончается заголовок и каждый вопрос
+        Button MakeZone(Question q)
+        {
+            var b = Ui.Img(bookView.text.transform, null, 0, 0, 0, 0, Color.white, true).gameObject.AddComponent<Button>();
+            var c = b.colors; c.normalColor = c.selectedColor = new Color(.42f, .29f, .2f, .13f); c.highlightedColor = new Color(.93f, .7f, .2f, .38f); c.pressedColor = new Color(.93f, .6f, .1f, .55f); c.disabledColor = Color.clear; c.fadeDuration = .05f; b.colors = c;
+            var nav = b.navigation; nav.mode = Navigation.Mode.None; b.navigation = nav;
+            b.interactable = canAct && cur.CanAsk(q);
+            b.onClick.AddListener(() => { Sfx.Play("click"); book.SetAsLastSibling(); AskQuestion(cur != null ? cur.book.IndexOf(q) : 0); });
+            return b;
+        }
+        void PlaceZones()
+        {
+            if (askZones.Count == 0) return;
+            var t = bookView.text; float w = t.rectTransform.sizeDelta.x; var set = t.GetGenerationSettings(new Vector2(w, 0));
+            System.Func<int, float> bottom = i => t.cachedTextGeneratorForLayout.GetPreferredHeight(t.text.Substring(0, zoneEnds[i]), set) / t.pixelsPerUnit;
+            float from = bottom(0);
+            for (int i = 0; i < askZones.Count; i++)
+            {
+                // между вопросами пустая строка: верх кнопки на её нижней трети
+                float to = bottom(i + 1), gap = t.fontSize * 1.15f; var r = (RectTransform)askZones[i].Value.transform;
+                r.anchoredPosition = new Vector2(0, -(from + gap * .7f)); r.sizeDelta = new Vector2(w, to - from - gap * .4f); from = to;
+            }
         }
 
         // ---------------------------------------------------------------- бумаги студента
         void LayDocuments(Student st)
         {
             ClearDocuments(); detectorUsed = false;
-            card = Doc("card", 12, 12, 428, 296);
+            bool lib = st.library; card = Doc(lib ? "card_library" : "card", 12, 12, 428, 296);   // читательский билет другого цвета
             Ui.Txt(card, st.cardTitle ?? "СТУДЕНЧЕСКИЙ БИЛЕТ № " + st.cardNumber, 14, 6, 404, 38, 20, Ui.Paper, TextAnchor.MiddleLeft, null, FontStyle.Bold);
             Ui.Img(card, null, 14, 60, 168, 208, Ui.Hex(0xe8e8dc));
             var photo = Ui.Raw(card, "Photo", st.photoSprite != null ? Resources.Load<Texture2D>("Art/" + st.photoSprite) : Keep(Portrait.Photo(st.photo)), 18, 64, 160, 200);
-            if (s.upLoupe) { photo.raycastTarget = true; photo.gameObject.AddComponent<Button>().onClick.AddListener(() => ShowLoupe(photo.texture)); }
-            Ui.Img(card, "seal", 126, 214, 76, 76, new Color(.2f, .25f, .55f, .6f));
+            photo.raycastTarget = true; photoPic = photo;
+            Ui.Img(card, "seal", 126, 214, 76, 76, lib ? new Color(.62f, .16f, .12f, .6f) : new Color(.2f, .25f, .55f, .6f));
             string[] l = { "Фамилия, имя", "Группа", "Действителен до" };
             string[] v = { st.last + "\n" + st.first + "\n" + (st.Foreign ? st.country : st.patronymic), st.cardGroup, st.cardExpiry };
             float[] y = { 56, 160, 222 };
             for (int i = 0; i < 3; i++)
             {
-                Ui.Txt(card, l[i], 206, y[i], 210, 22, 16, Ui.Hex(0x4c5a60));
+                Ui.Txt(card, l[i], 206, y[i], 210, 22, 16, Ui.Hex(lib ? 0x7a4a2c : 0x4c5a60));
                 Ui.Txt(card, v[i], 206, y[i] + 20, 214, i == 0 ? 80 : 32, i == 0 ? 20 : 25, Ui.Ink, TextAnchor.UpperLeft, null, i == 0 ? FontStyle.Normal : FontStyle.Bold);
             }
 
@@ -147,7 +192,8 @@ namespace Zachetku
             workBody = Ui.Fit(Ui.Txt(work, Plain(st.workText), 28, 128, 356, 560, 21, Ui.Ink, TextAnchor.UpperLeft, Ui.Serif), 14);
             detectorText = Ui.Txt(work, "", 24, 696, 364, 36, 22, Ui.Ink, TextAnchor.MiddleCenter, null, FontStyle.Bold);
             workHead = new[] { h0.rectTransform, h1.rectTransform, h2.rectTransform, h3.rectTransform }; SizeWork();
-            RefreshBook(page);
+            RefreshBook(page); RefreshChecks();
+            if (st.archive != null) LayArchive(st);
             if (furOnDocs) ScatterFur();
             StartCoroutine(Drop(card, 0)); StartCoroutine(Drop(work, .1f));
         }
@@ -173,12 +219,12 @@ namespace Zachetku
             Ui.Txt(cert, "Деканат", 24, 176, 120, 30, 19, Ui.Ink, TextAnchor.MiddleLeft, Ui.Serif);
             if (c.sealed_) Ui.Img(cert, "seal", 236, 120, 100, 100, new Color(.2f, .25f, .6f, .85f));
             else Ui.Txt(cert, "М. П.", 256, 172, 80, 30, 19, Ui.Hex(0x8a8068), TextAnchor.MiddleCenter, Ui.Serif);
-            StartCoroutine(Drop(cert, 0));
+            RefreshChecks(); StartCoroutine(Drop(cert, 0));
         }
         void ClearDocuments()
         {
-            ClearAssist(); foreach (var r in new[] { card, work, cert }) if (r) Destroy(r.gameObject);
-            card = work = cert = null; if (loupe) Destroy(loupe);
+            ClearAssist(); foreach (var r in new[] { card, work, cert, archive }) if (r) Destroy(r.gameObject);
+            card = work = cert = archive = null; photoPic = null;
             foreach (var f in furTufts) if (f) Destroy(f); furTufts.Clear();
         }
 
@@ -200,17 +246,6 @@ namespace Zachetku
             detectorText.text = "ИИ: " + st.aiPercent + "%  " + (ai ? "МАШИНА" : "ЧЕЛОВЕК"); detectorText.color = ai ? Ui.Red : Ui.Hex(0x3c7038);
             Sfx.Play(ai ? "bad" : "good", .6f);
         }
-
-        /// <summary>Лупа: большое фото рядом с лицом студента.</summary>
-        void ShowLoupe(Texture photo)
-        {
-            if (loupe) { Destroy(loupe); return; }
-            Sfx.Play("paper");
-            var f = Ui.Img(front, "ui_panel", 700, 60, 376, 466, Ui.Paper, true); loupe = f.gameObject;
-            Ui.Raw(f.transform, "Photo", photo, 14, 14, 348, 435);
-            f.gameObject.AddComponent<Button>().onClick.AddListener(() => Destroy(loupe));
-        }
-        GameObject loupe;
 
         IEnumerator StampAnimation(Verdict v)
         {

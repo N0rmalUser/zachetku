@@ -10,10 +10,23 @@ namespace Zachetku
     {
         public static readonly Color Ink = Hex(0x2a2420), Paper = Hex(0xe8dfc4), Lamp = Hex(0xecc670), Green = Hex(0x5f9a5a), Red = Hex(0xb8483e), Blue = Hex(0x5a7ba6), Steel = Hex(0x8f9a90), Dim = Hex(0x9aa294);
         static Font mono, serif, hand;
+#if UNITY_WEBGL || WEB_FONTS
+        // в браузере нет шрифтов системы: свои лежат в Resources/Fonts и подогнаны под размеры Consolas и Times
+        public static Font Mono { get { return mono ? mono : mono = Resources.Load<Font>("Fonts/JetBrainsMono-Regular"); } }
+        public static Font Serif { get { return serif ? serif : serif = Resources.Load<Font>("Fonts/NotoSerif-Regular"); } }
+        public static Font Hand { get { return hand ? hand : hand = Resources.Load<Font>("Fonts/NotoSerif-Italic"); } }
+        static int Size(Font f, int size) { return Mathf.RoundToInt(size * (f == mono ? .917f : f == serif ? .835f : 1)); }
+        const VerticalWrapMode Tall = VerticalWrapMode.Overflow;   // строка чуть выше, чем у Consolas: иначе надписи в тесных рамках пропадают
+        static float Spacing(Font f) { return f == mono ? .97f : f == serif ? 1.17f : 1.1f; }
+#else
         public static Font Mono { get { return mono ? mono : mono = Os("Consolas", "Menlo", "DejaVu Sans Mono", "Courier New", "Arial"); } }
         public static Font Serif { get { return serif ? serif : serif = Os("Times New Roman", "Times", "DejaVu Serif", "Arial"); } }
         public static Font Hand { get { return hand ? hand : hand = Os("Segoe Print", "Comic Sans MS", "Chalkboard", "Arial"); } }
         static Font Os(params string[] names) { return Font.CreateDynamicFontFromOSFont(names, 20); }
+        static int Size(Font f, int size) { return size; }
+        const VerticalWrapMode Tall = VerticalWrapMode.Truncate;
+        static float Spacing(Font f) { return 1; }
+#endif
 
         public static Color Hex(int rgb) { return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255); }
         public static Sprite Sprite(string name)
@@ -64,12 +77,12 @@ namespace Zachetku
         public static Text Txt(Transform parent, string s, float x, float y, float w, float h, int size, Color color, TextAnchor a = TextAnchor.UpperLeft, Font font = null, FontStyle style = FontStyle.Normal)
         {
             var t = Rect(parent, "text", x, y, w, h).gameObject.AddComponent<Text>();
-            t.font = font ? font : Mono; t.fontSize = size; t.color = color; t.alignment = a; t.text = s; t.fontStyle = style;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate; t.raycastTarget = false; t.supportRichText = true;
+            t.font = font ? font : Mono; t.fontSize = Size(t.font, size); t.lineSpacing = Spacing(t.font); t.color = color; t.alignment = a; t.text = s; t.fontStyle = style;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = Tall; t.raycastTarget = false; t.supportRichText = true;
             return t;
         }
         /// <summary>Текст, который ужимается, если не влез.</summary>
-        public static Text Fit(Text t, int min) { t.resizeTextForBestFit = true; t.resizeTextMinSize = min; t.resizeTextMaxSize = t.fontSize; return t; }
+        public static Text Fit(Text t, int min) { t.resizeTextForBestFit = true; t.verticalOverflow = VerticalWrapMode.Truncate; t.resizeTextMinSize = Mathf.Min(min, t.fontSize); t.resizeTextMaxSize = t.fontSize; return t; }
 
         public static Button Btn(Transform parent, string label, float x, float y, float w, float h, Color color, Action click, int size = 22, Color? ink = null)
         {

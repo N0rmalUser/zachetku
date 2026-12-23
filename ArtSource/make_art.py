@@ -848,49 +848,14 @@ def make_close_layers():
     for n in ("close_eyes_ok","close_eyes_red","close_eyes_odd","close_teeth_ok","close_teeth_braces","close_teeth_odd"): os.remove(os.path.join(OUT,n+".png"))
 make_close_layers()
 
-# ---------------------------------------------------------------- Егор, ассистент, ужасы
-def make_dread():
-    R=random.Random(77); g=np.random.default_rng(77); black=(8,6,10)
+# ---------------------------------------------------------------- папка, пометка ассистента, капитан полиции
+def make_week():
     def dr(w,h,f): im,d=L(w,h); f(d); return m(im)
-    # гримаса двойника: провалы вместо глаз и рот до ушей, кладётся поверх обычного лица
-    a=new()
-    for x in (49,71):
-        put(a,dilate(m_ellipse(x,59,8,9)),(58,24,30)); put(a,m_ellipse(x,59,8,9),black)
-        for k in (-4,0,3): put(a,dr(W,H,lambda d:d.line((x+k,66,x+k+R.choice((-1,0,1)),66+R.randint(8,20)),255,1)),black)
-        put(a,m_ellipse(x,60,1,1),(250,246,230))
-    grin=dr(W,H,lambda d:d.polygon([(35,76),(45,81),(60,83),(75,81),(85,76),(80,90),(70,98),(60,100),(50,98),(40,90)],255))
-    put(a,dilate(grin),(96,24,30)); put(a,grin,black)
-    for x in range(37,84,4):
-        put(a,dr(W,H,lambda d:d.polygon([(x,75),(x+3,75),(x+1,88+R.randint(-1,2))],255))&grin,(226,218,190))
-        put(a,dr(W,H,lambda d:d.polygon([(x+1,101),(x+4,101),(x+2,90+R.randint(-1,2))],255))&grin,(204,194,164))
-    save(a,"scare")
-    # гость без лица: слишком длинная шея и гладкая голова
-    a=new(); coat=dr(W,H,lambda d:d.polygon([(52,84),(68,84),(96,100),(104,139),(16,139),(24,100)],255)); form(a,coat,(40,40,50),r=8)
-    form(a,dr(W,H,lambda d:d.polygon([(55,48),(65,48),(66,94),(60,100),(54,94)],255)),(206,200,190),r=4)
-    form(a,m_ellipse(60,32,18,26),(224,218,206),r=8)
-    for x in (52,68): put(a,m_ellipse(x,30,4,5)&(bayer(H,W)<.55),(168,160,152))
-    put(a,(m_ellipse(60,46,7,3))&(bayer(H,W)<.4),(168,160,152)); put(a,dr(W,H,lambda d:d.polygon([(56,92),(64,92),(62,118),(60,122),(58,118)],255)),(96,26,32)); save(a,"tall")
-    # силуэт за окном
-    w,h=28,97; a=new(w,h); body=m_ellipse(14,30,7,10,w,h)|dr(w,h,lambda d:d.polygon([(11,38),(17,38),(26,50),(27,96),(1,96),(2,50)],255)); put(a,body,(12,14,20))
-    for x in (11,17): put(a,m_ellipse(x,29,.9,1.2,w,h),(236,238,220))
-    save(a,"watcher")
-    # ладонь на стекле
-    w,h=28,32; a=new(w,h); hand=m_ellipse(14,21,7,8,w,h)
-    for x0,y0,x1,y1 in ((9,16,5,4),(12,14,11,1),(16,14,17,1),(19,16,23,5),(20,22,26,15)): hand|=dr(w,h,lambda d:d.line((x0,y0,x1,y1),255,3))
-    put(a,hand&(g.random((h,w))<.8),(110,30,34)); put(a,dr(w,h,lambda d:[d.line((10,28,10,31),255,1),d.line((16,28,16,31),255,1)]),(110,30,34)); save(a,"handprint")
-    # папка со стипендиями и лист из неё
+    # папка со стипендиями
     w,h=86,64; a=new(w,h)
     for k,(dx,dy) in enumerate(((6,1),(9,3),(4,4))): q=dr(w,h,lambda d:d.rectangle((dx+4,dy,dx+70,dy+50),fill=255)); put(a,dilate(q),(70,60,50)); put(a,q,(236-6*k,228-6*k,204))
     f=dr(w,h,lambda d:d.polygon([(2,12),(26,12),(31,17),(83,17),(83,61),(2,61)],255)); form(a,f,(232,128,132),r=5)
     put(a,dr(w,h,lambda d:d.rectangle((16,29,70,47),fill=255)),(240,232,206)); im,d=L(w,h); d.line((20,34,66,34),255,1); d.line((20,38,58,38),255,1); d.line((20,42,63,42),255,1); put(a,m(im),(70,50,60)); save(a,"folder")
-    w,h=14,18; a=new(w,h); q=dr(w,h,lambda d:d.rectangle((1,1,12,16),fill=255)); put(a,q,(70,60,50)); put(a,erode(q),(240,234,212)); im,d=L(w,h); [d.line((4,y,9,y),255,1) for y in (5,8,11)]; put(a,m(im),(120,110,110)); save(a,"sheet")
-    # след от папки: звёзды и прилипший лист
-    for k in range(3):
-        w,h=84,56; a=new(w,h); cx,cy=42,28
-        pts=[(cx+(20 if j%2==0 else 9)*math.cos(j*math.pi/6+k),cy+(18 if j%2==0 else 8)*math.sin(j*math.pi/6+k)) for j in range(12)]
-        st=dr(w,h,lambda d:d.polygon(pts,255)); put(a,dilate(st),(120,40,30)); put(a,st,(250,206,84)); put(a,m_ellipse(cx,cy,5,5,w,h),(255,246,204))
-        for x,y in ((12+k*3,12),(70,14+k*4),(64-k*5,46)): q=dr(w,h,lambda d:d.polygon([(x,y-5),(x+2,y-1),(x+6,y),(x+2,y+2),(x,y+6),(x-2,y+2),(x-6,y),(x-2,y-1)],255)); put(a,q,(250,224,130))
-        save(a,"bonk%d"%k)
     # пометка ассистента: кольцо от руки
     w,h=120,48; a=new(w,h); im,d=L(w,h); pts=[]
     for j in range(80): t=j/79*2.15*math.pi-.6; r=1-.035*j/79*2; pts.append((60+56*r*math.cos(t)+math.sin(t*3),24+20*r*math.sin(t)+math.cos(t*2)))
@@ -917,8 +882,64 @@ def make_ceiling():
         d.line((x+8,0,x+8,46),fill=(40,40,38)); d.line((x+44,0,x+44,46),fill=(40,40,38)); d.rectangle((x,46,x+52,49),fill=(74,80,76)); d.rectangle((x,46,x+52,46),fill=(120,128,120)); d.rectangle((x+2,50,x+50,52),fill=(250,246,214)); d.rectangle((x+2,53,x+50,53),fill=(214,206,164))
     d.rectangle((246,38,260,50),fill=(70,60,50)); d.rectangle((248,40,258,48),fill=(150,140,112)); [d.line((249,y,257,y),fill=(90,80,64)) for y in (42,44,46)]   # громкоговоритель
     save(np.asarray(im).copy(),"ceiling")
+def make_egor():
+    """Егор Креветкин: короткие тёмные волосы чёлкой набок, густые брови, щетина, клетчатая рубашка с расстёгнутым воротом."""
+    global rng; rng=np.random.default_rng(12); yy,xx=np.mgrid[:H,:W]
+    def dr(f): im,d=L(); f(d); return m(im)
+    # волосы: шапка с чёлкой, виски короче и темнее
+    f,d=L(); d.pieslice((32,18,88,78),180,360,255); d.rectangle((32,46,36,58),255); d.rectangle((84,46,88,58),255)
+    cut(d,[(37,60),(37,48),(40,41),(50,39),(60,37),(70,36),(78,39),(82,45),(83,60)])
+    for x,y in ((40,42),(46,41),(52,40),(58,39),(64,38),(70,38),(75,40)): d.polygon([(x-4,y-5),(x+4,y-6),(x-2,y+1)],255)
+    for x,y in ((44,22),(51,19),(59,17),(67,18),(75,22)): d.polygon([(x-3,y+4),(x+1,y-1),(x+4,y+4)],255)
+    a=m(f); img=new(); side=np.where(((xx<37)|(xx>83))&(yy>40),-.16,0)
+    sweep=.10*np.sin((xx*.8+yy*1.5)*.75); form(img,a,r=5,base=.78,amp=1.8,extra=strands(a,.05)+side+sweep*(yy<44)); save(img,"hair_12"); save(new(),"hair_12_back")
+    # глаза: спокойные, прикрытые сверху
+    for closed in (False,True):
+        img=new(); iris=new()
+        for sx in (-1,1):
+            x,y=CX+sx*11,58; sc=m_ellipse(x,y,6,3.4)&(yy>y-3)
+            if closed: put(img,(yy==y+1)&(abs(xx-x)<6),(30,24,28)); continue
+            put(img,dilate(sc),(92,58,52)); put(img,dilate(sc)&(yy<=y-3),(30,24,28)); put(img,sc,(228,224,212))
+            put(iris,m_ellipse(x,y,3,3)&sc,(235,235,235)); put(iris,m_ellipse(x,y,1,1),(30,24,28)); put(iris,(yy==y-1)&(xx==x-1),(255,255,255))
+        save(img,"eyes_5"+("_closed" if closed else "")); 
+        if not closed: save(iris,"iris_5")
+    # густые прямые брови
+    img=new()
+    for sx in (-1,1): put(img,dr(lambda d:d.polygon([(CX+sx*5,49),(CX+sx*6,52),(CX+sx*14,50),(CX+sx*19,53),(CX+sx*17,48),(CX+sx*12,46)],255)),gray(np.full((H,W),.62)))
+    save(img,"brows_3")
+    # щетина: редкие точки над губой и по подбородку
+    img=new(); chin=face(0)&~dilate(~face(0))&(yy>78)&~m_ellipse(CX,84,11,5); edge=np.clip((yy-80)/16.,0,1)
+    dots=chin&(((xx+yy)%2)==0)&(rng.random((H,W))<.25+.65*edge); lip=m_ellipse(CX,79,11,2)&(((xx+yy)%2)==0)
+    put(img,dots|lip,gray(np.full((H,W),1.0))); save(img,"beard_3")
+    # рот с полными губами
+    for talk in (False,True):
+        img=new(); y=85
+        if talk: put(img,m_ellipse(CX,y,8,4),(188,112,104)); put(img,m_ellipse(CX,y,6,2.4),(48,20,28)); put(img,(yy==y-2)&(abs(xx-CX)<5),(222,214,190))
+        else:
+            put(img,dr(lambda d:d.polygon([(51,y),(56,y-2),(60,y-1),(64,y-2),(69,y)],255)),(186,108,102)); put(img,m_ellipse(CX,y+1,7,2)&(yy>y),(206,128,118)); put(img,(yy==y)&(abs(xx-CX)<10),(104,52,54))
+        save(img,"mouth_egor"+("_talk" if talk else ""))
+    # клетчатая рубашка: мелкая сине-белая клетка, ворот с тёмной изнанкой, пуговицы
+    img=new(); im,d=L(); torso(d,48); a=m(im); l=light(a,8,.86,1.3); u,v=(xx+2)//2%2,yy//2%2
+    col=np.where((u+v)[...,None]==0,(226,230,228),np.where((u+v)[...,None]==1,(126,146,158),(48,70,92))); l=np.where(a&~erode(a),.2,l); put(img,a,np.clip(col*l[...,None],0,255).astype(np.uint8))
+    q=dr(lambda d:d.polygon([(49,103),(71,103),(61,125),(59,125)],255)); put(img,q,tint(light(q,4,.68,1.3),(246,208,176)))
+    for sx in (-1,1):
+        q=dr(lambda d:d.polygon([(CX+sx*11,101),(CX+sx*15,104),(CX+sx*4,126),(CX+sx*1,125)],255)); put(img,q,(78,88,116))
+        q=dr(lambda d:d.polygon([(CX+sx*13,99),(CX+sx*19,105),(CX+sx*21,120),(CX+sx*7,122)],255)); put(img,q,np.clip(col*np.where(q&~erode(q),.35,1.0)[...,None],0,255).astype(np.uint8))
+    put(img,(xx==60)&(yy>125)&a,(38,52,70)); put(img,(xx==56)&(yy>125)&a,(84,104,122))
+    for y in (130,137): put(img,m_ellipse(58,y,1,1),(96,66,46))
+    save(img,"body_egor")
+def make_library():
+    """Читательский билет: та же корочка, но бордовая шапка, жёлтая бумага в линейку и книжка в углу."""
+    global rng; rng=np.random.default_rng(7); a=noise_fill(110,74,(236,206,142),.05,.08)
+    for y in range(17,72,6): a[y,2:108,:3]=(220,184,116)
+    a[0]=a[-1]=(84,30,26,255); a[:,0]=a[:,-1]=(84,30,26,255); rect(a,1,1,108,11,(142,44,38)); rect(a,1,12,108,12,(206,150,70))
+    rect(a,95,3,99,9,(240,226,190)); rect(a,101,3,105,9,(240,226,190)); rect(a,100,4,100,10,(84,30,26))
+    for x in (96,102): rect(a,x,5,x+2,5,(150,120,90)); rect(a,x,7,x+2,7,(150,120,90))
+    save(a,"card_library")
 make_ceiling()
-make_dread()
+make_week()
+make_egor()
+make_library()
 
 _f = Image.open(os.path.join(OUT, 'furry_fox.png')).crop((16, 0, 106, 90)); _i = Image.new('RGBA', (96, 96), (62, 86, 72, 255)); _i.alpha_composite(_f, (4, 6)); _i.resize((256, 256), 0).resize((256, 256)).save(os.path.join(OUT, '..', '..', 'Icon.png'))
 
@@ -953,3 +974,97 @@ if len(sys.argv) > 1:
         for n,t in c: st.alpha_composite(tn(load(n),t),(i*W,0))
     st.alpha_composite(load("furry_prof"),(4*W,0)); o=Image.new("RGBA",(1440,1110)); o.paste(st.resize((1440,672),0) if 0 else st.resize((1200,280),0),(0,0)); o.paste(load("bg_home").resize((720,405),0),(0,300)); o.paste(load("bg_basement").resize((720,405),0),(720,300)); o.crop((0,0,1440,705)).save(sys.argv[1].replace(".png","_c.png"))
     b.paste(load("desk").resize((208,270),0),(860,610)); b.paste(load("card").resize((220,148),0),(1080,610)); b.save(sys.argv[1].replace(".png","_b.png"))
+def make_quiet():
+    """Лупа, руки на столе, маски карантина и вещи, которые в аудитории оказываются не такими."""
+    global rng; rng=np.random.default_rng(21); yy,xx=np.mgrid[:H,:W]
+    def dr(w,h,f): im,d=L(w,h); f(d); return m(im)
+    # лупа: стекло 68 точек, латунный обод, деревянная ручка вправо вниз
+    w=h=116; a=new(w,h); ring=m_ellipse(38,38,38,38,w,h)&~m_ellipse(38,38,34,34,w,h)
+    grip=dr(w,h,lambda d:d.line((70,70,106,106),255,13)); form(a,grip|m_ellipse(107,107,6,6,w,h),(120,72,44),r=4,base=.72)
+    form(a,dr(w,h,lambda d:d.line((63,63,72,72),255,11)),(206,168,84),r=3); form(a,ring,(206,168,84),r=3,base=.82)
+    g=dr(w,h,lambda d:d.arc((10,10,66,66),195,245,255,2))|dr(w,h,lambda d:d.arc((10,10,66,66),255,265,255,2)); put(a,g,(255,255,255)); a[g,3]=120; save(a,"lens")
+    a=new(68,68); put(a,m_ellipse(34,34,34,34,68,68),(255,255,255)); save(a,"lens_hole")
+    # сложенные руки: кисти красятся в кожу, рукава в одежду
+    w,h=56,20; a=new(w,h); fist=m_ellipse(21,11,10,7,w,h)|m_ellipse(35,11,10,7,w,h); l=light(fist,4,.86,1.3); l=np.where(fist&~erode(fist),.3,l); put(a,fist,gray(l))
+    for x in (24,28,32,36): put(a,dr(w,h,lambda d:d.line((x,7,x-3,14),255,1)),gray(np.full((h,w),.55)))
+    put(a,dr(w,h,lambda d:d.line((22,6,33,4),255,2)),gray(np.full((h,w),.92))); save(a,"hands_rest")
+    a=new(w,h); sl=dr(w,h,lambda d:[d.polygon([(0,6),(11,4),(14,16),(0,19)],255),d.polygon([(55,6),(44,4),(41,16),(55,19)],255)]); l=light(sl,4,.86,1.3); l=np.where(sl&~erode(sl),.28,l); put(a,sl,gray(l)); save(a,"hands_cuffs")
+    # маски: медицинская, чёрная, самодельная в горошек; каждая на лице и спущенная на подбородок
+    up=dr(W,H,lambda d:d.polygon([(38,74),(48,71),(60,68),(72,71),(82,74),(81,88),(73,98),(60,101),(47,98),(39,88)],255))
+    down=dr(W,H,lambda d:d.polygon([(41,95),(50,98),(60,99),(70,98),(79,95),(77,104),(69,109),(60,110),(51,109),(43,104)],255))
+    for k,c in enumerate(((138,186,206),(52,52,62),(222,208,186))):
+        for name,q in (("",up),("_down",down)):
+            a=new(); y0=74 if not name else 95
+            for sx in (-1,1):
+                put(a,dr(W,H,lambda d:d.line((CX+sx*21,y0+2,CX+sx*28,62),255,1)),tuple(int(v*.8) for v in c))
+                if not name: put(a,dr(W,H,lambda d:d.line((CX+sx*20,y0+13,CX+sx*28,68),255,1)),tuple(int(v*.7) for v in c))
+            form(a,q,c,r=6,base=.86)
+            if k==0:
+                for y in ((80,86,92) if not name else (101,105)): put(a,(yy==y)&erode(q),(104,150,172)); put(a,(yy==y+1)&erode(q),(166,206,220))
+                if not name: put(a,(yy==71)&(abs(xx-CX)<8)&q,(232,240,242))
+            if k==1 and not name: put(a,(xx==CX)&erode(q),(36,36,44)); put(a,(xx==CX+1)&erode(q),(76,76,88))
+            if k==2:
+                for y in range(72,112,7):
+                    for x in range(40+(y//7%2)*4,84,8): put(a,m_ellipse(x,y,1.4,1.4)&erode(q),(188,70,72))
+            save(a,"mask_%d%s"%(k,name))
+    # маска преподавателя
+    w=h=54; a=new(w,h); q=dr(w,h,lambda d:d.polygon([(15,31),(21,30),(27,28),(33,30),(39,31),(38,38),(34,43),(27,45),(20,43),(16,38)],255))
+    for sx in (-1,1): put(a,dr(w,h,lambda d:d.line((27+sx*11,32,27+sx*15,26),255,1)),(110,150,168))
+    form(a,q,(138,186,206),r=4,base=.86); y2,_=np.mgrid[:h,:w]
+    for y in (34,38): put(a,(y2==y)&erode(q),(104,150,172))
+    save(a,"me_mask")
+    # портрет, из которого вышли
+    w,h=9,19; a=new(w,h); rect(a,0,0,8,18,(120,84,40)); rect(a,2,2,6,16,(120,112,100)); rect(a,2,14,6,16,(92,84,76)); rect(a,3,13,3,13,(64,58,54)); save(a,"q_portrait")
+    # приоткрытая дверь: щель и сдвинутое полотно
+    w,h=17,124; a=new(w,h); rect(a,0,0,16,123,(8,8,12)); rect(a,0,0,5,123,(92,62,42)); rect(a,5,0,5,123,(38,26,22)); rect(a,0,0,5,0,(126,88,58)); rect(a,16,0,16,123,(38,26,22)); rect(a,1,54,4,57,(206,176,92))
+    for y in range(4,120): 
+        if y%2: a[y,6,:3]=(20,20,28)
+    save(a,"q_door")
+make_quiet()
+
+# ---------------------------------------------------------------- линии: пальто на стуле и Митин рисунок
+def make_lines():
+    global rng; rng=np.random.default_rng(62); w,h=46,64; a=new(w,h); yy,xx=np.mgrid[:h,:w]
+    def dr(f,w=w,h=h): im,d=L(w,h); f(d); return m(im)
+    wood=dr(lambda d:[d.rectangle((9,3,37,6),fill=255),d.rectangle((9,3,11,63),fill=255),d.rectangle((35,3,37,63),fill=255),d.rectangle((8,44,38,47),fill=255)]); form(a,wood,(120,78,48),r=2)
+    body=dr(lambda d:d.polygon([(11,6),(19,2),(27,2),(35,6),(41,14),(42,50),(36,56),(10,56),(4,50),(5,14)],255)); form(a,body,(52,54,64),r=5,base=.8)
+    for x in (10,36): put(a,(xx==x)&(yy>16)&(yy<50)&body,(30,30,38))
+    form(a,dr(lambda d:d.polygon([(17,2),(23,14),(13,18),(12,6)],255)),(66,68,80),r=2); form(a,dr(lambda d:d.polygon([(29,2),(23,14),(33,18),(34,6)],255)),(66,68,80),r=2)
+    put(a,(xx==23)&(yy>14)&(yy<56),(26,26,32))
+    for y in (22,32,42): put(a,m_ellipse(26,y,1,1,w,h),(120,112,96))
+    form(a,m_ellipse(27,25,3,3,w,h),(208,190,120),r=1); put(a,(yy==25)&(abs(xx-27)<2),(80,60,40))
+    snow=body&(yy<9)&(rng.random((h,w))<.45); put(a,snow,(226,232,240)); save(a,"coat")
+    # листок в клетку: маска и два зелёных глаза
+    w,h=80,64; a=new(w,h); yy,xx=np.mgrid[:h,:w]; page=dr(lambda d:d.polygon([(1,3),(77,1),(79,61),(3,63)],255),w,h); put(a,page,(238,234,216)); put(a,page&((xx%6==0)|(yy%6==0)),(200,212,220)); put(a,page&~erode(page),(150,140,120)); g=(74,74,82)
+    ln=lambda f:dr(f,w,h)
+    put(a,ln(lambda d:d.polygon([(22,34),(40,30),(58,34),(56,48),(40,55),(24,48)],255)),(214,226,230)); put(a,ln(lambda d:d.line([(22,34),(40,30),(58,34),(56,48),(40,55),(24,48),(22,34)],255,1)),g)
+    for y in (38,43,48): put(a,ln(lambda d:d.line((27,y,53,y),255,1)),(150,164,172))
+    put(a,ln(lambda d:[d.line((22,35,14,27),255,1),d.line((58,35,66,27),255,1)]),g)
+    for cx in (30,50):
+        put(a,ln(lambda d:d.ellipse((cx-7,16,cx+7,26),outline=255)),g); put(a,m_ellipse(cx,21,3.4,3.4,w,h),(70,160,90)); put(a,m_ellipse(cx,21,1,1,w,h),(24,40,30)); put(a,ln(lambda d:[d.line((cx-5,16,cx-7,13),255,1),d.line((cx,15,cx,12),255,1),d.line((cx+5,16,cx+7,13),255,1)]),g)
+    put(a,ln(lambda d:[d.line((24,8,34,7),255,1),d.line((46,7,56,8),255,1)]),g); save(a,"eyes_drawing")
+make_lines()
+
+# ---------------------------------------------------------------- расходники на кафедре и пятно перед глазами
+def make_items():
+    global rng; rng=np.random.default_rng(77); w,h=18,22
+    def dr(f): im,d=L(w,h); f(d); return m(im)
+    # термос с чаем
+    a=new(w,h); form(a,dr(lambda d:d.rounded_rectangle((4,6,13,21),2,255)),(58,120,112),r=3); form(a,dr(lambda d:d.rounded_rectangle((5,1,12,6),1,255)),(206,200,184),r=2)
+    put(a,dr(lambda d:d.rectangle((4,11,13,13),fill=255)),(222,186,96)); put(a,dr(lambda d:d.line((4,9,13,9),255,1)),(36,78,74)); save(a,"item_tea")
+    # плитка шоколада
+    a=new(w,h); form(a,dr(lambda d:d.rectangle((3,2,14,14),fill=255)),(104,62,40),r=2)
+    for x in (6,10): put(a,dr(lambda d,x=x:d.line((x,3,x,13),255,1)),(70,40,28))
+    for y in (6,10): put(a,dr(lambda d,y=y:d.line((4,y,13,y),255,1)),(70,40,28))
+    form(a,dr(lambda d:d.polygon([(2,12),(5,10),(8,12),(11,10),(15,12),(15,21),(2,21)],255)),(176,52,58),r=2); put(a,dr(lambda d:d.rectangle((4,15,13,18),fill=255)),(236,220,176)); save(a,"item_choco")
+    # пузырёк валерьянки
+    a=new(w,h); form(a,dr(lambda d:d.rounded_rectangle((3,8,14,21),3,255)),(134,78,38),r=3); form(a,dr(lambda d:d.rectangle((6,4,11,8),fill=255)),(134,78,38),r=1); form(a,dr(lambda d:d.rectangle((5,1,12,4),fill=255)),(232,230,220),r=1)
+    put(a,dr(lambda d:d.rectangle((4,12,13,18),fill=255)),(238,232,208)); put(a,dr(lambda d:[d.line((6,14,11,14),255,1),d.line((6,16,10,16),255,1)]),(70,110,70)); save(a,"item_drops")
+    # беруши в коробочке
+    a=new(w,h); form(a,dr(lambda d:d.rounded_rectangle((1,11,16,21),2,255)),(92,116,150),r=2); put(a,dr(lambda d:d.line((2,14,15,14),255,1)),(60,78,106))
+    for x in (4,10): form(a,dr(lambda d,x=x:d.rounded_rectangle((x,4,x+4,13),2,255)),(240,150,70),r=2)
+    form(a,dr(lambda d:d.rounded_rectangle((1,13,16,21),2,255)),(110,136,172),r=2); save(a,"item_plugs")
+    # пятно: рваный край через шахматный растр, чтобы было видно сквозь него
+    w,h=64,64; a=new(w,h); yy,xx=np.mgrid[:h,:w]; t=np.arctan2(yy-32,xx-32); q=np.hypot(xx-32,yy-32); edge=24+3*np.sin(t*3+1)+2*np.sin(t*5+2)
+    k=(q<edge-9)|((q<edge-4)&((xx+yy)%2==0))|((q<edge)&(xx%2==0)&(yy%2==0)); put(a,k,(16,14,22)); save(a,"blot")
+make_items()

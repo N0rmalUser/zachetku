@@ -24,7 +24,7 @@ namespace Zachetku
     public class Generator
     {
         public const int Skins = 5, HairColors = 8, Irises = 4, BodyColors = 8;
-        static readonly int[] StudentsPerDay = { 6, 6, 7, 7, 8, 8 };
+        static readonly int[] StudentsPerDay = { 6, 6, 7, 7, 7, 8, 7, 8, 8, 8, 8, 8 };
         static readonly int[] MaleHair = { 0, 1, 2, 3, 4, 5, 6, 11 }, FemaleHair = { 3, 4, 7, 8, 9, 10, 11 };
         readonly Random rnd;
         readonly HashSet<string> usedNames = new HashSet<string>();
@@ -65,6 +65,11 @@ namespace Zachetku
                 case 2: return new[] { Flaw.Expired, Flaw.ForeignWork, Flaw.AiWork };
                 case 3: return new[] { Flaw.Variant, Flaw.Cheat, Flaw.Impostor };
                 case 4: return new[] { Flaw.Double, Flaw.Double, Flaw.Ignorant };
+                case 7: return new[] { Flaw.Group, Flaw.Double, Flaw.Ignorant };
+                case 8: return new[] { Flaw.Variant, Flaw.Double, Flaw.Cheat };
+                case 9: return new[] { Flaw.Impostor, Flaw.ForeignWork, Flaw.Ignorant };
+                case 10: return new[] { Flaw.Expired, Flaw.Double, Flaw.Ignorant };
+                case 11: return new[] { Flaw.Impostor, Flaw.Group, Flaw.Variant };
                 default: return new[] { Flaw.Double, Flaw.Impostor, Flaw.AiWork };
             }
         }
@@ -90,7 +95,10 @@ namespace Zachetku
             // со вторника приходят один или два студента по обмену; место протеже декана не занимают
             var abroad = new HashSet<int>(); int vipAt = Math.Max(3, plan.Count / 2);
             if (day >= 2) for (int need = 1 + rnd.Next(2); abroad.Count < need;) { int i = rnd.Next(plan.Count); if (i != vipAt) abroad.Add(i); }
-            var items = plan.Select((p, i) => new QueueItem { kind = ItemKind.Student, student = MakeStudent(day, p, abroad.Contains(i)) }).ToList();
+            // студент с листком из архива: лучше на место честного, не раньше третьего, не протеже и не по обмену
+            int oldAt = -1;
+            if (day >= 2 && wave == 0) { var free = Enumerable.Range(2, plan.Count - 2).Where(i => i != vipAt && !abroad.Contains(i)).ToList(); var clean0 = free.Where(i => plan[i].Length == 0).ToList(); oldAt = Pick(clean0.Count > 0 ? clean0 : free); }
+            var items = plan.Select((p, i) => new QueueItem { kind = ItemKind.Student, student = i == oldAt ? MakeArchived(day) : MakeStudent(day, p, abroad.Contains(i)) }).ToList();
 
             PlanEvents(items, day, wave > 0);
             if (wave > 0) return items;
@@ -107,22 +115,24 @@ namespace Zachetku
         }
 
         static readonly MidEvent[] MidPool = { MidEvent.Cat, MidEvent.Blackout, MidEvent.PhoneBank, MidEvent.PhoneMom, MidEvent.Roach, MidEvent.Plane };
-        // страшное: со вторника одно в день обязательно
-        static readonly MidEvent[] Scares = { MidEvent.Watcher, MidEvent.Blackout, MidEvent.PhoneDead }, LateScares = { MidEvent.Watcher, MidEvent.Tall, MidEvent.PhoneDead, MidEvent.Tall };
 
         /// <summary>
-        /// Случайные события: какие, сколько и когда. Постоянно только то, что обещает сюжет: хотя бы один фурри в день, двое в субботу,
-        /// комиссия в пятницу и звонок декана в четверг и субботу.
+        /// Случайные события: какие, сколько и когда. Постоянно только то, что обещает сюжет: хотя бы один фурри в день, двое в последнюю субботу,
+        /// комиссия по пятницам и звонок декана по четвергам.
         /// </summary>
+        public static bool DeanCalls(int day) { return day == 4 || day == 10; }
+        public static bool Commission(int day) { return day == 5 || day == 11; }
         void PlanEvents(List<QueueItem> items, int day, bool endless)
         {
             // во время ответа студента: от двух до четырёх разных
             var slots = Enumerable.Range(1, items.Count - 1).ToList(); Shuffle(slots);
             var used = new HashSet<MidEvent>(); int n = 2 + rnd.Next(3);
-            if (day >= 2) { var e = Draw(day >= 3 ? LateScares : Scares); used.Add(e); items[slots[0]].mid = e; }
-            if (day >= 4 && Chance(.5)) { var e = Draw(LateScares); if (used.Add(e)) items[slots[used.Count - 1]].mid = e; }
+            // со вторника каждый день одна тихая странность, иногда ещё и звонок
+            if (day >= 2) { used.Add(MidEvent.Quirk); items[slots[0]].mid = MidEvent.Quirk; }
+            if (day >= 2 && Chance(.4)) { used.Add(MidEvent.PhoneOdd); items[slots[1]].mid = MidEvent.PhoneOdd; }
             while (used.Count < n) { var e = Draw(MidPool); if (used.Add(e)) items[slots[used.Count - 1]].mid = e; }
-            if (!endless && (day == 4 || day == 6))
+            if (!endless && day >= 5) items[slots[used.Count]].mid = MidEvent.Quirk;   // с первой пятницы странностей вдвое больше
+            if (!endless && DeanCalls(day))
             {
                 // Декан звонит раньше, чем приходит его протеже; протеже ничего не знает
                 items[0].mid = MidEvent.PhoneDean;
@@ -134,14 +144,14 @@ namespace Zachetku
             if (!endless && day == Content.Days || Chance(day >= 4 ? .5 : .25)) b.Add(ItemKind.Furry);
             if (Chance(.6)) b.Add(ItemKind.Coffee);
             if (Chance(.4)) b.Add(ItemKind.Fire);
-            if (!endless && day == 5 || day >= 3 && Chance(.3)) b.Add(ItemKind.Inspector);
+            if (!endless && Commission(day) || day >= 3 && Chance(.3)) b.Add(ItemKind.Inspector);
             Shuffle(b);
             var gaps = Enumerable.Range(1, items.Count - 2).ToList(); Shuffle(gaps);
             var at = gaps.Take(b.Count).OrderByDescending(x => x).ToArray();
             for (int i = 0; i < at.Length; i++) items.Insert(at[i], new QueueItem { kind = b[i] });
         }
 
-        /// <summary>Гоша Пересдачин: шесть дней, шесть попыток. В субботу у него всё честно.</summary>
+        /// <summary>Гоша Пересдачин: двенадцать дней, двенадцать попыток. В последнюю субботу у него всё честно.</summary>
         Student MakeGosha(int day)
         {
             var s = MakeStudent(1, new Flaw[0]);
@@ -149,20 +159,56 @@ namespace Zachetku
             s.look = new Look { head = 0, eyes = 0, iris = 2, nose = 1, mouth = 1, brows = 2, hair = 4, hairColor = 3, skin = 0, body = 2, bodyColor = 6, mark = 4 };
             s.photo = s.look.Clone(); s.photo.body = 4; s.eyes = EyesState.Ok; s.teeth = TeethState.Ok; s.hands = HandsState.Ink;
             s.workVariant = s.listVariant = PickVariant(); s.workTopic = subject.topics[s.workVariant - 1]; s.workAuthor = s.ShortName;
-            s.workText = MakeWork(false, 1, false, s.workTopic).Replace("{T}", s.workTopic); s.aiPercent = 3;
+            s.workText = MakeWork(day == 6, 1, false, s.workTopic).Replace("{T}", s.workTopic); s.aiPercent = day == 6 ? 97 : 3;
             s.lines = Content.GoshaLines[day - 1]; s.flawText = Content.GoshaFlaw[day - 1];
-            foreach (var a in s.asked) { a.correct = day != 5; a.answer = day != 5 ? a.question.right : Pick(a.question.wrong); }
+            for (int i = 0; i < 3; i++) { var a = s.asked[i]; a.correct = day != 5 && (day != 11 || i == 0); }
             if (day == 1) { s.flaws.Add(Flaw.Fake); s.photoSprite = "photo_crayon"; s.cardTitle = "СТУДЕНЧИСКИЙ БЕЛЕТ № 1"; s.cardExpiry = "31.02.2030"; }
             if (day == 2) { s.flaws.Add(Flaw.Fake); s.photoSprite = "photo_cat"; }
             if (day == 3) { s.flaws.Add(Flaw.NoWork); s.workText = Content.Borsch; s.workTitle = "Борщ"; s.workTopic = "Мамин, на пять литров"; }
-            if (day == 4) { s.flaws.Add(Flaw.Fake); s.cardTitle = "ЧИТАТЕЛЬСКИЙ БИЛЕТ № 7"; }
-            if (day == 5) s.flaws.Add(Flaw.Ignorant);
+            if (day == 4) { s.flaws.Add(Flaw.Fake); s.cardTitle = "ЧИТАТЕЛЬСКИЙ БИЛЕТ № 7"; s.library = true; }
+            if (day == 5 || day == 11) s.flaws.Add(Flaw.Ignorant);
+            if (day == 6) s.flaws.Add(Flaw.AiWork);
+            if (day == 7) { s.flaws.Add(Flaw.Fake); s.cardTitle = "ПРОЕЗДНОЙ, АВТОБУС № 46"; s.library = true; }
+            if (day == 8) { s.flaws.Add(Flaw.Cheat); s.hands = HandsState.Cheat; }
+            if (day == 9) { s.flaws.Add(Flaw.NoWork); s.workText = Content.MomLetter; s.workTitle = "Письмо"; s.workTopic = "Преподавателю, лично в руки"; }
+            if (day == 10) { s.flaws.Add(Flaw.Expired); s.cardExpiry = "31.08.2023"; }
             return s;
+        }
+
+        /// <summary>Эти одиннадцать одинаковы в каждом круге: лицо, группа и слова те же.</summary>
+        Student MakeArchived(int day)
+        {
+            var a = Content.ArchivedStudents[day - 2]; var s = MakeStudent(day, a.flaws, false, a.female);
+            s.female = a.female; s.last = a.last; s.first = a.first; s.patronymic = a.patronymic; s.look = a.look.Clone(); s.photo = a.look.Clone(); s.photo.body = 4;
+            s.cardGroup = s.listGroup = a.group; s.certificate = null; s.bribe = false; s.workAuthor = s.ShortName; s.cardExpiry = "30.06.2027";
+            s.lines = a.lines; s.archive = a.archive; s.script = a.script; s.breakNote = a.breakNote;
+            if (s.flaws.Contains(Flaw.Cheat)) { s.earpiece = false; s.hands = HandsState.Cheat; }   // этот пишет только на ладонях
+            return s;
+        }
+        public static int StoryCount(int day) { return StoryPlan[day - 1].Length; }
+
+        /// <summary>Четверокурсница, которая готовила не билеты, а комплименты. Нарушение одно: не знает предмет.</summary>
+        public Student MakeFlirt(int day)
+        {
+            var s = MakeStudent(day, new[] { Flaw.Ignorant }, false, true); s.flirt = true; s.bribe = false; s.certificate = null; s.listGroup = s.cardGroup;
+            s.look.mouth = s.photo.mouth = 4; s.look.eyes = s.photo.eyes = 4; s.lines = Content.FlirtLines.Select(l => l.Replace("{G}", s.cardGroup)).ToArray();
+            foreach (var a in s.asked) { a.correct = false; a.said = Draw(Content.FlirtAnswers); }
+            return s;
+        }
+        /// <summary>Дали час на подготовку: теперь отвечает сама, две трети знает точно.</summary>
+        public static void Prepare(Student s)
+        {
+            s.flirt = false; s.flaws.Remove(Flaw.Ignorant); s.lines = Content.FlirtHonest.Select(l => l.Replace("{G}", s.cardGroup)).ToArray();
+            for (int i = 0; i < 3; i++) { var a = s.asked[i]; a.question = null; a.said = null; a.correct = i < 2; }
         }
 
         /// <summary>Сюжетные сцены по дням: перед каким по счёту студентом приходит персонаж.</summary>
         static readonly KeyValuePair<string, int>[][] StoryPlan = {
-            new[] { At("vera1", 4) }, new[] { At("dean2", 3) }, new[] { At("fox3", 3) }, new[] { At("vera4", 4) }, new[] { At("fox5", 3), At("dean5", 6) }, new[] { At("zina6", 3) } };
+            new[] { At("krug1", 2), At("vera1", 4), At("coat1", 6) }, new[] { At("archive2", 2), At("dean2", 4), At("pair2", 6) }, new[] { At("krug3", 2), At("fox3", 4), At("coat3", 6) },
+            new[] { At("att4", 2), At("vera4", 5) }, new[] { At("sem5", 3) }, new[] { At("att6", 3) },
+            // вторая неделя
+            new[] { At("order7", 2), At("krug7", 4) }, new[] { At("att8", 3), At("fox8", 6) }, new[] { At("tail9", 3), At("spare9", 5) },
+            new[] { At("krug10", 2), At("vera10", 6) }, new[] { At("fox11", 2), At("dean11", 4), At("pair11", 7) }, new[] { At("zina12", 3), At("tail12", 6) } };
         static KeyValuePair<string, int> At(string scene, int student) { return new KeyValuePair<string, int>(scene, student); }
 
         Look MakeLook(bool female)
@@ -177,10 +223,35 @@ namespace Zachetku
             return l;
         }
 
-        public Student MakeStudent(int day, Flaw[] flaws, bool foreign = false)
+        public const int BookSize = 8;
+        // Что на что менять, чтобы разница бросалась в глаза: почти одинаковые формы сюда не попали.
+        static readonly int[][] FarHead = { new[] { 1, 3 }, new[] { 0, 2, 3 }, new[] { 1, 3 }, new[] { 0, 1, 2 } };
+        static readonly int[][] FarEyes = { new[] { 1, 3 }, new[] { 0, 2 }, new[] { 1, 3 }, new[] { 0, 2 }, new[] { 1, 3 } };
+        static readonly int[][] FarNose = { new[] { 1, 2, 4 }, new[] { 2, 3, 4 }, new[] { 1, 3, 4 }, new[] { 1, 2, 4 }, new[] { 1, 2, 3 } };
+        static readonly int[][] FarIris = { new[] { 2 }, new[] { 2 }, new[] { 0, 1, 3 }, new[] { 2 } };
+        static readonly int[][] NearHair = { new[] { 1, 2, 5 }, new[] { 0, 2, 5, 9, 11 }, new[] { 0, 1 }, new[] { 1, 11 }, new int[0], new[] { 0, 1 }, new int[0], new int[0], new int[0], new[] { 1 }, new int[0], new[] { 1, 3 } };
+
+        /// <summary>Чужое фото: ни одной общей черты лица, другая причёска и другой цвет волос.</summary>
+        void MakeStranger(Look photo, Look look, bool female)
+        {
+            photo.head = Pick(FarHead[look.head]); photo.eyes = Pick(FarEyes[look.eyes]); photo.nose = Pick(FarNose[look.nose]); photo.iris = Pick(FarIris[look.iris]);
+            photo.brows = Other(3, look.brows); photo.mouth = Other(4, Math.Min(look.mouth, 3)); photo.skin = Other(Skins, look.skin);
+            photo.mark = look.mark >= 0 ? -1 : Chance(.5) ? rnd.Next(5) : -1;
+            photo.hair = Pick((female ? FemaleHair : MaleHair).Where(h => h != look.hair && !NearHair[look.hair].Contains(h)).ToArray()); photo.hairColor = Other(HairColors, look.hairColor);
+            if (Chance(.4)) photo.glasses = photo.glasses >= 0 ? -1 : rnd.Next(3);
+            if (!female && Chance(.4)) photo.beard = photo.beard >= 0 ? -1 : rnd.Next(3);
+        }
+        /// <summary>Для проверки: все ли черты чужого фото явно непохожи.</summary>
+        public static bool IsStranger(Look photo, Look look)
+        {
+            return FarHead[look.head].Contains(photo.head) && FarEyes[look.eyes].Contains(photo.eyes) && FarNose[look.nose].Contains(photo.nose) && FarIris[look.iris].Contains(photo.iris)
+                && photo.brows != look.brows && photo.mouth != look.mouth && photo.skin != look.skin && photo.hair != look.hair && photo.hairColor != look.hairColor;
+        }
+
+        public Student MakeStudent(int day, Flaw[] flaws, bool foreign = false, bool girl = false)
         {
             if (subject == null) subject = Content.Subjects[day - 1];
-            var s = new Student { female = Chance(.5) };
+            var s = new Student { female = Chance(.5) || girl };
             foreach (var f in flaws) s.flaws.Add(f);
             if (s.flaws.Contains(Flaw.Cheat)) s.flaws.Remove(Flaw.Ignorant);   // со шпаргалкой отвечают верно
 
@@ -204,13 +275,9 @@ namespace Zachetku
             bool impostor = s.flaws.Contains(Flaw.Impostor);
             if (impostor)
             {
-                s.photo.head = Other(4, s.look.head);
-                s.photo.nose = Other(5, s.look.nose);
-                s.photo.eyes = Other(s.female ? 5 : 4, s.look.eyes);
-                if (day <= 2) { s.photo.brows = Other(3, s.look.brows); s.photo.mouth = Other(4, Math.Min(s.look.mouth, 3)); }
-                if (s.look.mark >= 0 && Chance(.6)) s.photo.mark = -1;
+                MakeStranger(s.photo, s.look, s.female);
             }
-            if (Chance(impostor ? .5 : day == 1 ? .15 : .35))
+            else if (Chance(day == 1 ? .15 : .35))
             {
                 s.photo.hair = Pick(s.female ? FemaleHair : MaleHair);
                 if (Chance(.5)) s.photo.hairColor = rnd.Next(HairColors);
@@ -254,22 +321,16 @@ namespace Zachetku
             bool ai = s.flaws.Contains(Flaw.AiWork);
             s.workText = MakeWork(ai, day, s.female, s.workTopic).Replace("{T}", s.workTopic);
             s.aiPercent = ai ? rnd.Next(71, 99) : (s.workText.Contains("[[") ? rnd.Next(18, 39) : rnd.Next(2, 20));
-            if (foreign && !ai) { string clean = s.workText; s.workText = Accent.Write(clean, s.accent); s.slips = Accent.Slips(clean, s.workText); }   // машина пишет без ошибок, и это её выдаёт
+            if (foreign && !ai) { string clean = s.workText; s.workText = Accent.Write(clean, s.accent); s.slips = Accent.Slips(clean, s.workText); if (s.slips < 8) { s.workText = Accent.Thick(clean, s.accent); s.slips = Accent.Slips(clean, s.workText); } }   // машина пишет без ошибок, и это её выдаёт
 
             // --- ответы
-            var qs = new List<Question>();
-            while (qs.Count < 3) { var q = Draw(subject.questions); if (!qs.Contains(q)) qs.Add(q); }
-            // В методичке три вопроса этого студента и ещё пять посторонних
-            var rest = subject.questions.Where(q => !qs.Contains(q)).ToList(); Shuffle(rest);
-            s.book = qs.Concat(rest.Take(5)).ToList(); Shuffle(s.book);
+            // В методичке восемь вопросов, преподаватель спрашивает любые три. Сколько ответов верных, решено заранее: вердикт от выбора не зависит
+            s.book = new List<Question>();
+            while (s.book.Count < Math.Min(BookSize, subject.questions.Length)) { var q = Draw(subject.questions); if (!s.book.Contains(q)) s.book.Add(q); }
             int wrong = s.flaws.Contains(Flaw.Ignorant) ? 2 + rnd.Next(2) : s.flaws.Contains(Flaw.Cheat) ? 0 : (Chance(.35) ? 1 : 0);
             var order = new List<int> { 0, 1, 2 }; Shuffle(order);
             s.asked = new Asked[3];
-            for (int i = 0; i < 3; i++)
-            {
-                bool ok = order.IndexOf(i) >= wrong;
-                s.asked[i] = new Asked { question = qs[i], correct = ok, answer = ok ? qs[i].right : Pick(qs[i].wrong) };
-            }
+            for (int i = 0; i < 3; i++) s.asked[i] = new Asked { correct = order.IndexOf(i) >= wrong, slip = rnd.Next(10000) };
 
             // --- осмотр
             if (Chance(.35)) s.eyes = EyesState.Red;
