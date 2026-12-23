@@ -74,7 +74,7 @@ namespace Zachetku
         // ---------------------------------------------------------------- тихие ночи
         IEnumerator NightQuiet()
         {
-            var d = PickLine(Content.Nights); OpenStory(screenPanel, 210, 700, 1500, 350);
+            var d = Content.Nights[System.Array.IndexOf(QuietNights, s.day)]; OpenStory(screenPanel, 210, 700, 1500, 350);
             Ui.Img(backdrop.transform, null, 0, 0, 1920, 1080, new Color(0, 0, .04f, .4f)); yield return Fade(0);
             foreach (var t in d.text) yield return Line("", t);
             yield return Pick(d.replies.Select(x => x.text).ToArray()); var a = d.replies[picked];

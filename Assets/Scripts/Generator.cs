@@ -117,10 +117,11 @@ namespace Zachetku
         static readonly MidEvent[] MidPool = { MidEvent.Cat, MidEvent.Blackout, MidEvent.PhoneBank, MidEvent.PhoneMom, MidEvent.Roach, MidEvent.Plane };
 
         /// <summary>
-        /// Случайные события: какие, сколько и когда. Постоянно только то, что обещает сюжет: хотя бы один фурри в день, двое в последнюю субботу,
+        /// Случайные события: какие, сколько и когда. Постоянно только то, что обещает сюжет: фурри четыре раза за игру, в остальные дни почти никогда,
         /// комиссия по пятницам и звонок декана по четвергам.
         /// </summary>
         public static bool DeanCalls(int day) { return day == 4 || day == 10; }
+        public static bool FurryDay(int day) { return day == 2 || day == 6 || day == 10 || day == 12; }
         public static bool Commission(int day) { return day == 5 || day == 11; }
         void PlanEvents(List<QueueItem> items, int day, bool endless)
         {
@@ -140,8 +141,8 @@ namespace Zachetku
                 items[Math.Max(3, items.Count / 2)].student = s;
             }
             // между студентами: от одного до пяти, по одному на промежуток
-            var b = new List<ItemKind> { ItemKind.Furry };
-            if (!endless && day == Content.Days || Chance(day >= 4 ? .5 : .25)) b.Add(ItemKind.Furry);
+            var b = new List<ItemKind>();
+            if (!endless && FurryDay(day) || Chance(endless ? .35 : .07)) b.Add(ItemKind.Furry);
             if (Chance(.6)) b.Add(ItemKind.Coffee);
             if (Chance(.4)) b.Add(ItemKind.Fire);
             if (!endless && Commission(day) || day >= 3 && Chance(.3)) b.Add(ItemKind.Inspector);
@@ -185,6 +186,16 @@ namespace Zachetku
             if (s.flaws.Contains(Flaw.Cheat)) { s.earpiece = false; s.hands = HandsState.Cheat; }   // этот пишет только на ладонях
             return s;
         }
+        /// <summary>Тот, кто защищает курсовую в последний день: документы и работа в порядке, спорить будет только декан.</summary>
+        public Student MakeDefender(int i, Look vera)
+        {
+            bool isVera = i >= Content.ArchivedStudents.Length; var a = isVera ? null : Content.ArchivedStudents[i]; var t = Content.Theses[i]; var s = MakeStudent(1, new Flaw[0], false, isVera || a.female);
+            s.female = isVera || a.female; s.last = isVera ? "Строкова" : a.last; s.first = isVera ? "Вера" : a.first; s.patronymic = isVera ? "Юрьевна" : a.patronymic;
+            s.look = isVera ? vera.Clone() : a.look.Clone(); s.photo = s.look.Clone(); s.cardGroup = s.listGroup = isVera ? "ИС-31" : a.group; s.cardExpiry = "30.06.2027"; s.certificate = null; s.bribe = s.earpiece = false;
+            s.eyes = EyesState.Ok; s.teeth = TeethState.Ok; s.hands = HandsState.Ink; s.workTitle = "Курсовая"; s.workTopic = t.topic; s.workAuthor = s.ShortName; s.aiPercent = 2;
+            var p = t.text.Split('|'); s.workText = "<b>Введение.</b> " + p[0] + "\n\n" + p[1] + "\n\n<b>Вывод.</b> " + p[2] + "\n\n<b>Научный руководитель:</b> вы.";
+            s.lines = new[] { t.say, "", "", "", t.win, t.lose }; return s;
+        }
         public static int StoryCount(int day) { return StoryPlan[day - 1].Length; }
 
         /// <summary>Четверокурсница, которая готовила не билеты, а комплименты. Нарушение одно: не знает предмет.</summary>
@@ -204,11 +215,11 @@ namespace Zachetku
 
         /// <summary>Сюжетные сцены по дням: перед каким по счёту студентом приходит персонаж.</summary>
         static readonly KeyValuePair<string, int>[][] StoryPlan = {
-            new[] { At("krug1", 2), At("vera1", 4), At("coat1", 6) }, new[] { At("archive2", 2), At("dean2", 4), At("pair2", 6) }, new[] { At("krug3", 2), At("fox3", 4), At("coat3", 6) },
-            new[] { At("att4", 2), At("vera4", 5) }, new[] { At("sem5", 3) }, new[] { At("att6", 3) },
+            new[] { At("dean1", 2), At("krug1", 4), At("coat1", 6) }, new[] { At("archive2", 2), At("pair2", 5) }, new[] { At("krug3", 2), At("vera3", 5) },
+            new[] { At("vera4", 2) }, new[] { At("krug5", 3) }, new[] { At("krug6", 2), At("dean6", 6) },
             // вторая неделя
-            new[] { At("order7", 2), At("krug7", 4) }, new[] { At("att8", 3), At("fox8", 6) }, new[] { At("tail9", 3), At("spare9", 5) },
-            new[] { At("krug10", 2), At("vera10", 6) }, new[] { At("fox11", 2), At("dean11", 4), At("pair11", 7) }, new[] { At("zina12", 3), At("tail12", 6) } };
+            new[] { At("dean7", 2), At("deja7", 5) }, new[] { At("fox8", 4) }, new[] { At("tail9", 2), At("spare9", 6) },
+            new[] { At("vera10", 5) }, new[] { At("fox11", 2), At("dean11", 4), At("pair11", 7) }, new[] { At("zina12", 3), At("tail12", 6) } };
         static KeyValuePair<string, int> At(string scene, int student) { return new KeyValuePair<string, int>(scene, student); }
 
         Look MakeLook(bool female)

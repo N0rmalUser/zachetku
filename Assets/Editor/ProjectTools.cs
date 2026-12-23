@@ -87,7 +87,7 @@ namespace Zachetku.EditorTools
             foreach (var q in Content.Subjects.SelectMany(x => x.questions)) for (int st = 0; st < Accent.Styles; st++)
                 if (q.wrong.Concat(q.near).Any(w => Accent.Letters(w, st) == Accent.Letters(q.right, st))) bad.Add("акцент сравнял ответы: " + q.text);
             var show = new StringBuilder("АКЦЕНТ:\n"); for (int st = 0; st < Accent.Styles; st++) show.Append(Accent.Write(Content.Essays.Values.ElementAt(st * 7).points[0], st)).Append("\n").Append(Accent.Talk(Content.PhotoSame[st], st)).Append("\n").Append(Accent.Letters(Content.Subjects[st].questions[3].right, st)).Append("\n"); Debug.Log(show);
-            if (Content.Subjects.Length != Content.Days || Content.Headlines.Length != Content.Days || Content.News.Length != Content.Days || Content.NewRules.Length != Content.Days || Content.GoshaLines.Length != Content.Days || Content.GoshaFlaw.Length != Content.Days || Content.ArchivedStudents.Length != Content.Days - 1) bad.Add("текстов не на все дни"); foreach (var gl in Content.GoshaLines) if (gl.Length != 6) bad.Add("у Гоши не шесть реплик: " + gl[0]);
+            if (Content.Subjects.Length != Content.Days || Content.Headlines.Length != Content.Days || Content.News.Length != Content.Days || Content.NewRules.Length != Content.Days || Content.GoshaLines.Length != Content.Days || Content.GoshaFlaw.Length != Content.Days || Content.ArchivedStudents.Length != Content.Days - 1 || Content.Diary.Length != Content.Days || Content.DayNames.Length != Content.Days + 1 || Content.Theses.Length != Content.ArchivedStudents.Length + 1) bad.Add("текстов не на все дни"); foreach (var gl in Content.GoshaLines) if (gl.Length != 6) bad.Add("у Гоши не шесть реплик: " + gl[0]);
             foreach (Flaw f in Generator.FlawsForDay(6)) if (!Content.AssistRemarks.ContainsKey(f)) bad.Add("ассистент не знает про " + f);
             foreach (var f in typeof(Content).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
             {
@@ -105,7 +105,7 @@ namespace Zachetku.EditorTools
         public static void CheckGenerator()
         {
             var bad = new List<string>(); int n = 0, bribes = 0; var expected = new int[4]; var log = new StringBuilder();
-            CheckTexts(bad); int nears = 0, wrongs = 0, repeats = 0, samePlans = 0; var seenEvents = new HashSet<string>(); var lastPlan = new string[Content.Days + 1];
+            CheckTexts(bad); int nears = 0, wrongs = 0, repeats = 0, samePlans = 0, furries = 0; var seenEvents = new HashSet<string>(); var lastPlan = new string[Content.Days + 1];
             for (int seed = 1; seed <= 300; seed++)
             {
                 var decks = new Decks();
@@ -113,7 +113,7 @@ namespace Zachetku.EditorTools
                 {
                     var q = new Generator(seed * 100 + day, decks).BuildDay(day);
                     System.Action<bool, string> must = (ok, m) => { if (!ok) bad.Add("игра " + seed + " день " + day + ": " + m); };
-                    must(q.Count(i => i.kind == ItemKind.Furry) >= (day == Content.Days ? 2 : 1), "мало фурри"); must(!Generator.Commission(day) || q.Any(i => i.kind == ItemKind.Inspector), "нет комиссии");
+                    int fur = q.Count(i => i.kind == ItemKind.Furry); furries += fur; must(fur <= 1 && (fur == 1 || !Generator.FurryDay(day)), "фурри: " + fur); must(!Generator.Commission(day) || q.Any(i => i.kind == ItemKind.Inspector), "нет комиссии");
                     must(Generator.DeanCalls(day) == (q.First(i => i.student != null).mid == MidEvent.PhoneDean), "звонок декана");
                     var mids = q.Where(i => i.mid != MidEvent.None && i.mid != MidEvent.PhoneDean).Select(i => i.mid).ToList(); int extraQuirk = day >= 5 ? 1 : 0; must(mids.Count >= 2 + extraQuirk && mids.Count <= 4 + extraQuirk && mids.Distinct().Count() == mids.Count - extraQuirk, "события при студентах: " + mids.Count);
                     foreach (var i in q) { if (i.mid != MidEvent.None) seenEvents.Add(day + " " + i.mid); if (i.kind != ItemKind.Student && i.kind != ItemKind.Story) seenEvents.Add(day + " " + i.kind); }
@@ -127,7 +127,7 @@ namespace Zachetku.EditorTools
                     if (Generator.DeanCalls(day)) must(st.Count(x => x.vip) == 1, "нет протеже декана");
                     var g = st.Where(x => x.gosha).ToList(); must(g.Count == 1 && g[0].Expected == GoshaWants[day - 1], "Гоша");
                     if (day == Content.Days) must(st.Last().gosha, "Гоша не последний");
-                    var wave = new Generator(seed * 100 + day).BuildDay(Content.Days, seed + day); foreach (var i in wave) if (i.student != null) quiz(i.student); must(wave.All(i => i.story == null && (i.student == null || !i.student.gosha && !i.student.vip)) && wave.Any(i => i.kind == ItemKind.Furry), "бесконечная суббота");
+                    var wave = new Generator(seed * 100 + day).BuildDay(Content.Days, seed + day); foreach (var i in wave) if (i.student != null) quiz(i.student); must(wave.All(i => i.story == null && (i.student == null || !i.student.gosha && !i.student.vip)), "бесконечная суббота");
                     var paragraphs = st.SelectMany(x => x.workText.Split(new[] { "\n\n" }, System.StringSplitOptions.None)).ToList(); must(paragraphs.Distinct().Count() == paragraphs.Count, "абзац повторился за день");
                     must(st.All(x => x.workText.IndexOfAny(new[] { '{', '|', '}' }) < 0), "разметка в реферате");
                     must(st.All(x => x.book.Distinct().Count() == Generator.BookSize && x.asked.All(a => x.book.Contains(a.question)) && x.asked.Select(a => a.question).Distinct().Count() == 3), "вопроса нет в методичке");
@@ -163,7 +163,9 @@ namespace Zachetku.EditorTools
             for (int day = 1; day <= Content.Days; day++) foreach (var e in new[] { "Cat", "Blackout", "PhoneBank", "PhoneMom", "Roach", "Plane", "Coffee", "Fire", "Furry" }) if (!seenEvents.Contains(day + " " + e)) bad.Add("день " + day + ": никогда не бывает " + e);
             for (int day = 2; day <= Content.Days; day++) foreach (var e in new[] { "Quirk", "PhoneOdd" }) if (!seenEvents.Contains(day + " " + e)) bad.Add("день " + day + ": никогда не бывает " + e);
             if (samePlans > 36) bad.Add("расписания событий повторяются: " + samePlans);
-            Debug.Log("ГЕНЕРАТОР: одинаковых расписаний подряд " + samePlans + " из " + 299 * Content.Days + ", похожих на правду " + (100 * nears / Mathf.Max(1, wrongs)) + "% неверных ответов, вопросов на предмет " + string.Join("/", Content.Subjects.Select(x => x.questions.Length.ToString()).ToArray()) + ", повторов вопроса за день в среднем " + (repeats / (300f * Content.Days)).ToString("0.00") + ", студентов " + n + ", взяток " + bribes + ", зачёт " + expected[1] + ", незачёт " + expected[2] + ", охрана " + expected[3] + ", проблем " + bad.Count + "\n" + string.Join("\n", bad.Take(20).ToArray()));
+            for (int i = 0; i < Content.Theses.Length; i++) { var x = new Generator(i).MakeDefender(i, new Look()); if (x.Expected != Verdict.Pass || x.Foreign || x.cardGroup != x.listGroup || !Content.Groups.Contains(x.cardGroup) && i < Content.ArchivedStudents.Length || x.lines.Length != 6) bad.Add("защита: " + x.last); }
+            foreach (var o in Content.YearObjections) if (o.proofs.Length == 0 || o.proofs.Any(x => !Content.ProofNames.ContainsKey(x) || !Content.ProofShow.ContainsKey(x))) bad.Add("нечем ответить: " + o.say);
+            Debug.Log("ГЕНЕРАТОР: фурри за игру в среднем " + (furries / 300f).ToString("0.0") + ", одинаковых расписаний подряд " + samePlans + " из " + 299 * Content.Days + ", похожих на правду " + (100 * nears / Mathf.Max(1, wrongs)) + "% неверных ответов, вопросов на предмет " + string.Join("/", Content.Subjects.Select(x => x.questions.Length.ToString()).ToArray()) + ", повторов вопроса за день в среднем " + (repeats / (300f * Content.Days)).ToString("0.00") + ", студентов " + n + ", взяток " + bribes + ", зачёт " + expected[1] + ", незачёт " + expected[2] + ", охрана " + expected[3] + ", проблем " + bad.Count + "\n" + string.Join("\n", bad.Take(20).ToArray()));
             if (bad.Count > 0 && Application.isBatchMode) EditorApplication.Exit(3);
         }
     }

@@ -25,8 +25,8 @@ namespace Zachetku
 
             // ведомость: кого сегодня ждём
             sheet = Doc("paper", 452, 12, 368, 330);
-            Ui.Txt(sheet, "ВЕДОМОСТЬ", 0, 10, 368, 28, 22, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, FontStyle.Bold);
-            Ui.Txt(sheet, Today.name + ", " + Content.Date(s.day), 0, 36, 368, 24, 18, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif);
+            Ui.Txt(sheet, Final ? "СВОДНАЯ ВЕДОМОСТЬ" : "ВЕДОМОСТЬ", 0, 10, 368, 28, 22, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, FontStyle.Bold);
+            Ui.Txt(sheet, (Final ? "Защита курсовых" : Today.name) + ", " + Content.Date(s.day), 0, 36, 368, 24, 18, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif);
             FillSheet(false);
 
             // методичка преподавателя
@@ -74,7 +74,7 @@ namespace Zachetku
         {
             if (rows_) Destroy(rows_.gameObject);
             rows_ = Ui.Rect(sheet, "Rows", 0, 0, 368, 330); rowAt.Clear();
-            var l = queue.Where(q => q.kind == ItemKind.Student).Select(q => new[] { q.student.ShortName, q.student.listGroup, q.student.listVariant.ToString() }).ToList();
+            var l = queue.Where(q => q.kind == ItemKind.Student).Select(q => new[] { q.student.ShortName, q.student.listGroup, Final ? "—" : q.student.listVariant.ToString() }).ToList();
             if (extra) l.Add(PickLine(Content.ExtraNames));
             l = l.OrderBy(x => x[0]).ToList(); float step = Mathf.Min(28, 212f / l.Count);
             Row(66, "Студент", "Группа", "Вар.", true);
@@ -110,19 +110,15 @@ namespace Zachetku
             foreach (var z in askZones) Destroy(z.Value.gameObject); askZones.Clear(); zoneEnds.Clear();
             var b = new StringBuilder();
             if (p == BookPage.Ai) b.Append(Content.AiGuide);
-            else if (p == BookPage.Inspect) b.Append(s.secret ? Content.InspectGuide.Replace("Не студент. Схватить тряпку и бить, пока не уйдёт.", "<color=#34507a>Зачёркнуто вашей рукой: это студенты, они прячутся. Выпускать через запасной выход.</color>") : Content.InspectGuide);
+            else if (p == BookPage.Inspect) b.Append(s.secret ? Content.InspectGuide.Replace(Content.FurryRule, "<color=#34507a>Исправлено вашей рукой: кто-то из них прячется от плана. Сначала выслушайте, потом решайте.</color>") : Content.InspectGuide);
+            else if (Final) b.Append(p == BookPage.Rules ? Content.DefenceRules : "<b>СЕГОДНЯ БЕЗ БИЛЕТОВ</b>\n\nНа защите спрашивает не методичка, а декан. Чем ему отвечать, написано на вкладке «Правила».");
             else if (p == BookPage.Rules)
             {
                 foreach (var x in Bulletins()) b.Append("<color=#5a2f7a>").Append(x).Append("</color>\n\n");
-                b.Append(Content.WhereTo(s.day)).Append("\n\n<b>СЕГОДНЯ ").Append(Content.Date(s.day)).Append("</b>\n\n");
-                int n = 1;
-                for (int d = s.day - 1; d >= 0; d--)
-                    foreach (var r in Content.NewRules[d])
-                    {
-                        if (d >= 4 && d != s.day - 1) continue;
-                        bool fresh = d == s.day - 1 && d > 0;
-                        b.Append(n++).Append(". ").Append(fresh ? "<color=#9a2f26><b>НОВОЕ.</b></color> " : "").Append(r).Append("\n\n");
-                    }
+                b.Append("<b>КАКУЮ ПЕЧАТЬ СТАВИТЬ</b>\n").Append(Content.WhereTo(s.day)).Append("\n\n");
+                if (s.day > 1) { b.Append("<color=#9a2f26><b>НОВОЕ СЕГОДНЯ, ").Append(Content.Date(s.day)).Append("</b></color>\n\n"); foreach (var r in Content.NewRules[s.day - 1]) b.Append(r).Append("\n\n"); }
+                b.Append("<b>").Append(s.day > 1 ? "ЧТО ПРОВЕРЯТЬ КАК РАНЬШЕ" : "ЧТО ПРОВЕРЯТЬ").Append("</b>\n\n");
+                int n = 1; foreach (var r in Content.NewRules.Take(s.day > 1 ? Mathf.Min(s.day - 1, 4) : 1).SelectMany(x => x)) b.Append(n++).Append(". ").Append(r).Append("\n\n");
             }
             else
             {
@@ -185,7 +181,7 @@ namespace Zachetku
             }
 
             work = Doc("paper", 12, 320, 412, 748);
-            var h0 = Ui.Txt(work, (st.workTitle != null ? st.workTitle.ToUpper() : "РЕФЕРАТ") + ". Вариант " + st.workVariant, 0, 16, 412, 32, 23, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, FontStyle.Bold);
+            var h0 = Ui.Txt(work, Final ? "КУРСОВАЯ РАБОТА" : (st.workTitle != null ? st.workTitle.ToUpper() : "РЕФЕРАТ") + ". Вариант " + st.workVariant, 0, 16, 412, 32, 23, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, FontStyle.Bold);
             var h1 = Ui.Fit(Ui.Txt(work, "«" + st.workTopic + "»", 16, 46, 380, 32, 22, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, FontStyle.Italic), 14);
             var h2 = Ui.Txt(work, "Выполнил" + (st.female ? "а" : "") + ": " + st.workAuthor, 24, 80, 364, 30, 20, Ui.Ink, TextAnchor.MiddleRight, Ui.Serif);
             var h3 = Ui.Img(work, null, 24, 114, 364, 2, new Color(.2f, .15f, .1f, .5f));

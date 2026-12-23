@@ -286,7 +286,7 @@ namespace Zachetku
 
         void AnimateHud()
         {
-            AnimateSnow(); AnimateFace(); AnimateFolder();
+            AnimateSnow(); AnimateFace(); AnimateFolder(); AnimateRival();
             if (sayShown < sayFull.Length)
             {
                 int before = (int)sayShown; sayShown = Mathf.Min(sayFull.Length, sayShown + Time.deltaTime * 48);

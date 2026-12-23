@@ -33,12 +33,12 @@ namespace Zachetku
             var p = OpenScreen(0); Sfx.Music(true);
             Ui.Txt(p, "ЗАЧЁТКУ,", 96, 90, 1100, 130, 116, Ui.Lamp, TextAnchor.MiddleLeft, null, FontStyle.Bold);
             Ui.Txt(p, "ПОЖАЛУЙСТА", 96, 206, 1100, 130, 116, Ui.Paper, TextAnchor.MiddleLeft, null, FontStyle.Bold);
-            Ui.Txt(p, "Две недели зачётов. Вы — преподаватель.\n" + (Cycles > 0 ? "Вы здесь уже были. Год начинается в " + (Cycles + 1) + "-й раз." : "Обычный университет. Обычный декабрь."), 100, 350, 1000, 80, 27, Ui.Dim);
+            Ui.Txt(p, "Две недели зачётов и одна защита курсовых. Вы — преподаватель.\n" + (Cycles > 0 ? "Вы здесь уже были. Год начинается в " + (Cycles + 1) + "-й раз." : "Обычный университет. Обычный декабрь."), 100, 350, 1000, 80, 27, Ui.Dim);
             float y = 448;
             if (HasSave)
             {
                 var old = JsonUtility.FromJson<SaveState>(PlayerPrefs.GetString(SaveKey));
-                Ui.Btn(p, "Продолжить: день " + old.day, 100, y, 460, 76, Ui.Lamp, () => { s = old; next = true; }, 30); y += 86;
+                Ui.Btn(p, "Продолжить: день " + old.day + (old.day > Content.Days ? ", защита" : ""), 100, y, 460, 76, Ui.Lamp, () => { s = old; Upgrade(s); next = true; }, 30); y += 86;
             }
             Ui.Btn(p, "Новая игра", 100, y, 460, 76, HasSave ? Ui.Steel : Ui.Lamp, () => ShowModes(p, false), 30); y += 86;
             int record = PlayerPrefs.GetInt(RecordKey, 0);
@@ -88,11 +88,11 @@ namespace Zachetku
                 new object[] { Around(0, student), new Vector2(1130, 420), "Это студент. Сравните лицо с фото в билете. Причёска и очки могут измениться, а форма лица, глаза и нос нет. Ведите по нему курсором: в руке у вас лупа." },
                 new object[] { Around(6, card), new Vector2(180, 380), "Билет. Фото тоже можно рассмотреть в лупу. Кроме него, важны группа и имя." },
                 new object[] { Around(6, sheet), new Vector2(480, 380), "Ведомость. Найдите фамилию студента: группа должна совпасть с билетом." },
-                new object[] { Around(6, work), new Vector2(180, 380), "Реферат. Два и больше машинных оборота выдают ИИ. Признаки записаны в методичке, вкладка «ИИ». Сомневаетесь — включите ИИ-детектор." },
+                new object[] { Around(6, work), new Vector2(180, 380), "Реферат. Его должен писать человек. Два и больше признаков ИИ — НЕЗАЧЁТ. Признаки перечислены в методичке, вкладка «ИИ». Сомневаетесь — включите ИИ-детектор." },
                 new object[] { Around(6, book), new Vector2(480, 380), "Методичка. Выберите в ней любые три вопроса и щёлкните по ним. Под каждым записан верный ответ. Вкладки сверху: правила, ИИ, осмотр." },
                 new object[] { Around(6, qButtons[0], qButtons[2]), new Vector2(180, 380), "Сюда лягут ответы студента, сверьте их с методичкой. Неверный бывает похож на верный: 899 год вместо 988. Нужно хотя бы два верных из трёх." },
                 new object[] { Around(8, itemButtons.Where(b => b.gameObject.activeSelf).Cast<Component>().DefaultIfEmpty(mug).ToArray()), new Vector2(560, 180), "Ваши запасы. Нервы тратятся весь день, а когда их мало, перед глазами начинает мешаться всякое. Щёлкните по чаю или шоколаду, чтобы успокоиться. Новые продаются вечером." },
-                new object[] { Around(6, stamps[0], stamps[2]), new Vector2(180, 480), "Решайте. Всё верно — ЗАЧЁТ. Не знает предмет — НЕЗАЧЁТ. Другое нарушение — ОХРАНА. Этот студент честный, можно не бояться." } };
+                new object[] { Around(6, stamps[0], stamps[2]), new Vector2(180, 480), "Поставьте печать. Всё сошлось — ЗАЧЁТ. Плохо с учёбой — НЕЗАЧЁТ. Чужое лицо, не та группа, негодный билет — ОХРАНА. Этот студент честный, можно не бояться." } };
             for (int i = 0; i < steps.Length; i++)
             {
                 var r = (Rect)steps[i][0]; var at = (Vector2)steps[i][1]; bool go = false, skip = false; var shadeColor = new Color(.02f, .03f, .03f, .72f);
@@ -116,36 +116,44 @@ namespace Zachetku
             var p = OpenScreen(.72f); var endlessNews = s.endless ? PickLine(Content.EndlessNews) : null;
             var n = Ui.Img(p, "paper", 110, 90, 900, 850).transform;
             Ui.Txt(n, "ВЕСТНИК УНИВЕРСИТЕТА № 13", 50, 34, 800, 40, 27, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, FontStyle.Bold);
-            Ui.Txt(n, Content.DayNames[s.day - 1] + ", " + Content.Date(s.day) + ". Предмет: " + Today.name.ToLower(), 50, 76, 800, 34, 23, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, FontStyle.Italic);
+            Ui.Txt(n, Content.DayNames[s.day - 1] + ", " + Content.Date(s.day) + (Final ? ". Последний день" : ". Предмет: " + Today.name.ToLower()), 50, 76, 800, 34, 23, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, FontStyle.Italic);
             Ui.Img(n, null, 50, 116, 800, 3, Ui.Ink);
-            Ui.Fit(Ui.Txt(n, s.endless ? endlessNews[0] : VeraDay ? Content.VeraNews[s.press - 1][0] : Content.Headlines[s.day - 1], 50, 130, 800, 130, 54, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, FontStyle.Bold), 30);
-            Ui.Fit(Ui.Txt(n, s.endless ? endlessNews[1] : VeraDay ? Content.VeraNews[s.press - 1][1] : Content.News[s.day - 1], 60, 280, 780, 220, 33, Ui.Ink, TextAnchor.UpperLeft, Ui.Serif), 20);
+            Ui.Fit(Ui.Txt(n, s.endless ? endlessNews[0] : VeraDay ? Content.VeraNews[s.press - 1][0] : Final ? Content.DefenceHead : Content.Headlines[s.day - 1], 50, 130, 800, 130, 54, Ui.Ink, TextAnchor.MiddleCenter, Ui.Serif, FontStyle.Bold), 30);
+            Ui.Fit(Ui.Txt(n, s.endless ? endlessNews[1] : VeraDay ? Content.VeraNews[s.press - 1][1] : Final ? Content.DefenceNews : Content.News[s.day - 1], 60, 280, 780, 220, 33, Ui.Ink, TextAnchor.UpperLeft, Ui.Serif), 20);
             Ui.Img(n, null, 50, 512, 800, 2, Ui.Ink);
-            var hot = Bulletins();
-            Ui.Txt(n, s.day == 1 ? "КАК ПРИНИМАТЬ" : hot.Count > 0 ? "СРОЧНО В НОМЕР" : "ПОГОДА И ПРОЧЕЕ", 60, 526, 780, 36, 25, Ui.Ink, TextAnchor.MiddleLeft, Ui.Serif, FontStyle.Bold);
+            var hot = Final ? new System.Collections.Generic.List<string>() : Bulletins();
+            Ui.Txt(n, Final ? "ГОЛОСОВАНИЕ РЕДАКЦИИ" : s.day == 1 ? "КАК ПРИНИМАТЬ ЗАЧЁТ" : hot.Count > 0 ? "СРОЧНО В НОМЕР" : "ПОГОДА И ПРОЧЕЕ", 60, 526, 780, 36, 25, Ui.Ink, TextAnchor.MiddleLeft, Ui.Serif, FontStyle.Bold);
             Ui.Fit(Ui.Txt(n, s.day == 1
-                ? "Сравните лицо с фото, билет с ведомостью, прочитайте работу и задайте любые три вопроса из методички. Она на столе справа, верные ответы там же. Потом ставьте печать.\n\nВремя идёт с 9:00 до 17:00, каждый вопрос его тратит. Первая ошибка дня прощается, дальше штраф и выговор. Наберёте выговоров: " + StrikeLimit + " — уволят.\n\nНервы тратятся весь день. Чай и шоколад стоят на кафедре, щёлкните по ним.\n\nКлавиши: 1–8 вопросы из методички, Tab и колесо мыши листают методичку, Esc пауза. Бумаги можно двигать."
+                ? "1. Сравните лицо студента с фото в билете.\n2. Сравните группу в билете и в ведомости.\n3. Прочитайте реферат: не писал ли его ИИ.\n4. Щёлкните в методичке по трём вопросам и сверьте ответы.\n5. Поставьте печать.\n\nПриём с 9:00 до 17:00. Первая ошибка за день прощается, дальше штраф и выговор. Выговоров на увольнение: " + StrikeLimit + ".\n\nКлавиши: 1–8 вопросы, Tab вкладки методички, Q лупа, Esc пауза."
+                : Final ? "Наступит ли завтра двадцать девятое? За: одна студентка из редакции. Против: деканат. Воздержались: все остальные, они не поняли вопроса."
                 : hot.Count > 0 ? string.Join("\n\n", hot.ToArray())
                 : "−" + (8 + s.day) + " °C, снег. В буфете кончились сосиски, осталось тесто.\n\nНервы на нуле — академический отпуск. Их лечат чай, шоколад, кот, ужин и тёплая квартира.\n\n" + (s.day >= 3 ? "Осмотр с лупой разрешён приказом ректора: глаза, зубы, руки." : "Тряпку просьба не стирать: чистая не работает."),
                 60, 570, 780, 250, 25, Ui.Ink, TextAnchor.UpperLeft, Ui.Serif), 17);
 
-            var r = Ui.Img(p, "book", 1060, 90, 750, 700).transform; bool notes = s.notes.Count > 0; float rulesH = notes ? 250 : 570;
-            Ui.Txt(r, s.day == 1 ? "ПРАВИЛА ДОПУСКА" : "ЧТО НОВОГО В ПРАВИЛАХ", 64, 36, 650, 44, 31, Ui.Ink, TextAnchor.MiddleLeft, null, FontStyle.Bold);
-            var b = new StringBuilder(); foreach (var x in Content.NewRules[s.day - 1]) b.Append("— ").Append(x).Append("\n\n");
-            if (s.day == 1) b.Append(Content.WhereTo(1)).Append("\n<b>ЗАЧЁТ</b> — всё в порядке.");
-            else b.Append("Старые правила действуют. Все они в методичке, раздел «Правила».");
-            Ui.Scroll(Ui.Img(r, null, 56, 90, 652, rulesH + 6, Color.clear, true).rectTransform, 8, 6, 640, rulesH, 27, Ui.Ink, Ui.Serif).Set(b.ToString());
-            if (notes)
-            {
-                Ui.Img(r, null, 64, 358, 636, 2, Ui.Ink);
-                Ui.Txt(r, "МОЙ БЛОКНОТ" + (s.evidence > 0 ? ". Улик: " + s.evidence : "") + (s.breaks > 0 ? ". Вопреки сценарию: " + s.breaks : ""), 64, 368, 636, 38, 26, Ui.Hex(0x34507a), TextAnchor.MiddleLeft, null, FontStyle.Bold);
-                Ui.Scroll(Ui.Img(r, null, 56, 406, 652, 262, Color.clear, true).rectTransform, 8, 6, 640, 252, 21, Ui.Hex(0x20365a), Ui.Hand).Set(string.Join("\n", s.notes.ToArray()), false, true);
-            }
+            var r = Ui.Img(p, "book", 1060, 90, 750, 700).transform; float rulesH = s.day <= 3 ? 340 : 262, down = rulesH - 262;
+            Ui.Txt(r, Final ? "КАК ПРОЙДЁТ ЗАЩИТА" : s.day == 1 ? "ЧТО ПРОВЕРЯТЬ" : "ЧТО НОВОГО В ПРАВИЛАХ", 64, 36, 650, 44, 31, Ui.Ink, TextAnchor.MiddleLeft, null, FontStyle.Bold);
+            var b = new StringBuilder(); if (Final) b.Append(Content.DefenceHow); else foreach (var x in Content.NewRules[s.day - 1]) b.Append(x).Append("\n\n");
+            if (s.day == 1) b.Append("<b>КАКУЮ ПЕЧАТЬ СТАВИТЬ</b>\n").Append(Content.WhereTo(1));
+            else if (!Final) b.Append("Прежние правила действуют. Все они в методичке, вкладка «Правила».");
+            Ui.Scroll(Ui.Img(r, null, 56, 84, 652, rulesH + 6, Color.clear, true).rectTransform, 8, 6, 640, rulesH, 25, Ui.Ink, Ui.Serif).Set(b.ToString());
+            // блокнот: что было вчера и чего ждать сегодня, ниже записи по дням, свежие сверху
+            Ui.Img(r, null, 64, 358 + down, 636, 2, Ui.Ink);
+            Ui.Txt(r, "БЛОКНОТ" + (s.evidence > 0 ? ". Улик: " + s.evidence : "") + (s.woken.Count > 0 ? ". Вспомнили: " + s.woken.Count : ""), 64, 366 + down, 636, 38, 26, Ui.Hex(0x34507a), TextAnchor.MiddleLeft, null, FontStyle.Bold);
+            string today = s.endless ? "" : Diary(), log = string.Join("\n", Enumerable.Reverse(s.notes).ToArray());
+            Ui.Scroll(Ui.Img(r, null, 56, 402 + down, 652, 268 - down, Color.clear, true).rectTransform, 8, 6, 640, 258 - down, 22, Ui.Hex(0x20365a), Ui.Hand).Set(today + (log != "" ? "\n\n<b>Записи</b>\n" + log : ""));
             MenuButton();
             Ui.Btn(p, "Впустить первого", 1060, 830, 750, 110, Ui.Lamp, () => next = true, 38);
             yield return Fade(0);
             while (!next) yield return null;
             yield return CloseScreen();
+        }
+
+        /// <summary>Утренняя запись в блокноте: связывает вчерашний день с сегодняшним.</summary>
+        string Diary()
+        {
+            if (Final) return "Сегодня или никогда. Придут: " + string.Join(", ", Defenders().Select(Content.ThesisName).ToArray()) + ". Нужны три зачёта.\n\n<b>Улики</b>\n" + string.Join(", ", new[] { "листок из архива" }.Concat(s.proofs.Select(x => ProofLow(x))).ToArray()) + ".";
+            if (s.day == 9 && !s.secret) return "Вчера приходил кто-то в костюме лиса, но поговорить не вышло. " + Content.Diary[8];
+            return Content.Diary[s.day - 1];
         }
 
         IEnumerator SummaryScreen()
@@ -188,7 +196,7 @@ namespace Zachetku
             Ui.Txt(p, "ХОЗТОВАРЫ", 960, 90, 800, 56, 38, Ui.Paper, TextAnchor.MiddleLeft, null, FontStyle.Bold);
             shop = Ui.Rect(p, "Shop", 960, 160, 850, 620);
             MenuButton();
-            Ui.Btn(p, s.endless ? "Ещё одна суббота" : s.day == Content.Days ? "Сдать ведомости" : "Лечь спать", 960, 830, 850, 110, Ui.Lamp, () => next = true, 38);
+            Ui.Btn(p, s.endless ? "Ещё одна суббота" : "Лечь спать", 960, 830, 850, 110, Ui.Lamp, () => next = true, 38);
             refresh();
             yield return Fade(0);
             while (!next) yield return null;
@@ -216,7 +224,7 @@ namespace Zachetku
 
         bool Caught { get { return s.corruption >= 4; } }           // комиссия пришла за конвертами
         bool Outnumbered { get { return s.doublesPassed >= 3; } }   // двойников на кафедре больше, чем людей
-        bool Adopted { get { return s.furryLost >= 4; } }           // стая считает вас своим
+        bool Adopted { get { return s.furryLost >= 3; } }           // стая считает вас своим
         /// <summary>Копия лица для экрана концовки: исходную текстуру уберёт HideStudent.</summary>
         Texture2D CopyFace()
         {
@@ -232,16 +240,16 @@ namespace Zachetku
             else if (s.strikes >= StrikeLimit) { title = "УВОЛЕНЫ"; c = Ui.Red; text = "Последний выговор. Декан молча забрал печать. На вашем месте теперь сидит молодой специалист. Он ни разу не моргнул за всё собеседование."; }
             else if (s.money < 0) { title = "НОВАЯ КАРЬЕРА"; c = Ui.Red; text = "Ипотека победила. Теперь вы курьер: ноги болят, зато платят вовремя. Первый заказ — пицца в общежитие. Дверь открыл ваш студент. Чаевых не дал."; }
             else if (StoryEndings.TryGetValue(s.ending, out story)) { title = story.title; text = story.text; c = story.color; cast = story.cast; }
-            else if (Caught) { title = "ПРОВЕРКА"; c = Ui.Red; text = "В субботу вечером в дверь постучали. Комиссия сложила ваши конверты в один большой конверт. Студенты, купившие зачёт, пришли поддержать вас. Свою фамилию без ошибок написали двое."; }
-            else if (Outnumbered) { title = "КАФЕДРА ДВОЙНИКОВ"; c = Ui.Red; text = "Вы пропустили их: " + s.doublesPassed + ". К вечеру субботы коллеги в преподавательской повернулись к вам одновременно. У всех прекрасные зубы. Очень много прекрасных зубов."; }
-            else if (Adopted) { title = "ПОЧЁТНЫЙ ЧЛЕН СТАИ"; c = Ui.Lamp; text = "Вас обнимали слишком часто. В понедельник вы нашли на столе пушистые уши с вашим именем. Самое странное: они вам идут."; }
-            else if (acc >= .88f && s.corruption == 0) { title = "ЗАСЛУЖЕННЫЙ ПРЕПОДАВАТЕЛЬ"; c = Ui.Lamp; text = "Ни одного купленного зачёта и почти ни одной ошибки. Студенты боятся вас и рассказывают о вас первокурсникам. Кот перебрался жить на ваш стол. Это высшая награда кафедры."; }
-            else if (s.tail == 4 && s.goshaDone) { title = "БЕЗ ХВОСТОВ"; c = Ui.Green; cast = new[] { "gosha", "oldprof" }; text = "В субботу на кафедре закрыли два хвоста: Гошин, четырёхлетний, и профессорский, пятидесятивосьмилетний. Отметили чаем из одного термоса. Гоша спросил у профессора, с какого он потока. Профессор ответил честно.\n\nВаш диплом снова настоящий. Архив прислал открытку и обещал больше ничего не находить. На дверь вы повесили табличку «Должников нет». Она провисела до первой лекции."; }
-            else { title = "НЕДЕЛЯ ПОЗАДИ"; c = Ui.Green; text = "Ведомости сданы, снег падает, в коридоре наконец пусто. Впереди экзамены. Те же лица, те же рефераты. Кажется, прошлой зимой вы думали то же самое. Но это уже после праздников."; }
-            string extra = s.goshaDone ? "\nГоша Пересдачин: сдал" : s.day == Content.Days ? "\nГоша Пересдачин: придёт летом" : "";
-            if (s.breaks + s.obeyed > 0) extra += "\nРешений вопреки сценарию: " + s.breaks + ", как записано: " + s.obeyed;
-            if (s.coat > 0) extra += "\nПальто № 62: " + (s.ending == "coat" ? "выдано" : "висит");
-            if (s.tail >= 3) extra += s.tail == 3 ? "\nВаш диплом: на переоформлении" : "\nПрофессор Незабудкин: " + (s.tail == 4 ? "сдал" : "придёт летом");
+            else if (Caught) { title = "ПРОВЕРКА"; c = Ui.Red; text = "Вечером после защиты в дверь постучали. Комиссия сложила ваши конверты в один большой конверт. Студенты, купившие зачёт, пришли поддержать вас. Свою фамилию без ошибок написали двое."; }
+            else if (Outnumbered) { title = "КАФЕДРА ДВОЙНИКОВ"; c = Ui.Red; text = "Вы пропустили их: " + s.doublesPassed + ". Вечером после защиты коллеги в преподавательской повернулись к вам одновременно. У всех прекрасные зубы. Очень много прекрасных зубов."; }
+            else if (Adopted) { title = "ПОЧЁТНЫЙ ЧЛЕН СТАИ"; c = Ui.Lamp; text = "Вас обнимали слишком часто. Вернувшись с защиты, вы нашли на столе пушистые уши с вашим именем. Самое странное: они вам идут."; }
+            else if (acc >= .88f && s.corruption == 0) { title = "ЗАСЛУЖЕННЫЙ ПРЕПОДАВАТЕЛЬ"; c = Ui.Lamp; text = "Ни одного купленного зачёта и почти ни одной ошибки. Защиту декан выиграл, и осенью всё началось сначала. Но первокурсники почему-то боятся вас заранее, а кот перебрался жить на ваш стол. Это высшая награда кафедры."; }
+            else if (s.tail == 4 && s.goshaDone) { title = "БЕЗ ХВОСТОВ"; c = Ui.Green; cast = new[] { "gosha", "oldprof" }; text = "В субботу на кафедре закрыли два хвоста: Гошин, четырёхлетний, и профессорский, пятидесятивосьмилетний. Отметили чаем из одного термоса. Гоша спросил у профессора, с какого он потока. Профессор ответил честно.\n\nКурсовые отстоять не удалось, и год начался заново. Но эти двое в нём больше не должники. На дверь вы повесили табличку «Должников нет». Она провисела до первой лекции."; }
+            else { title = "НЕДЕЛЯ ПОЗАДИ"; c = Ui.Green; text = "Вы ушли, не подписав. Ведомость подписал запасной. В коридоре наконец пусто, падает снег. Впереди сентябрь, те же лица и те же рефераты. Кажется, прошлой зимой вы думали то же самое."; }
+            string extra = s.goshaDone ? "\nГоша Пересдачин: сдал" : s.day >= Content.Days ? "\nГоша Пересдачин: придёт на пересдачу" : "";
+            if (Final) extra += "\nКурсовых защищено: " + s.passed;
+            if (s.breaks + s.obeyed > 0) extra += "\nРешений вопреки листкам: " + s.breaks + ", как записано: " + s.obeyed;
+            if (s.tail >= 4) extra += "\nПрофессор Незабудкин: " + (s.tail == 4 ? "сдал" : "придёт на пересдачу");
             if (s.pair > 0) extra += "\nМитя и Тася: " + (s.pair == 3 || s.pair == 5 ? "нашлись" : "ещё ищут");
             if (s.endless)
             {

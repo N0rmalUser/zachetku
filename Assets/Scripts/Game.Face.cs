@@ -41,7 +41,7 @@ namespace Zachetku
 
         void AnimateFace()
         {
-            bool visible = shiftOn && !(storyPanel && storyPanel.gameObject.activeSelf);
+            bool visible = shiftOn && !tugging && !(storyPanel && storyPanel.gameObject.activeSelf);
             if (faceFrame.gameObject.activeSelf != visible) faceFrame.gameObject.SetActive(visible);
             if (!visible) return;
             float now = Time.time, tired = Fatigue; int nerves = s.nerves;

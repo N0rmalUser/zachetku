@@ -140,7 +140,10 @@ namespace Zachetku
         public bool goshaPassed, goshaDone;
         // сюжет
         public int fox, vera, dean, evidence;
-        public bool secret, key, suit, ears, bleach, veraGone;
+        public bool secret, suit, ears, bleach;
+        public int plot;                // под какой сюжет сделано сохранение, см. Game.PlotVersion
+        public List<string> proofs = new List<string>(), woken = new List<string>();   // улики; фамилии тех, кого оценили вопреки листку
+        public bool ready; public int passed;   // повторили возражения накануне; сколько курсовых отстояли
         // Егор: день потери (0 — ещё не решено), 0 не терял / 1 потерял / 2 папка найдена, с какого дня папка на столе, сколько вам недоплатили
         public int egorDay, egorState, egorFound, egorDebt, assistDay;
         public int egorHelp;            // 1 — Егор прощён и должен вам услугу
@@ -148,19 +151,18 @@ namespace Zachetku
         public int envelopes, dirty, kickbacks;
         public int maskDay, flirtDay;   // карантин и студентка с комплиментами: 0 — день ещё не выбран
         public int noticed, missed;     // странности в аудитории: замечено и пропущено
-        // три линии, 0 — ещё не было. Пальто: 1 зачётка у вас, 2 вернули в карман, 3 бюро находок; номерок: 1 взяли, 2 крючок вырван; день последней чужой записи
-        public int coat, coatEnd, coatNote;
-        public int tail;                // Незабудкин: 1 назначен на субботу, 2 расписались не глядя, 3 отказали, 4 сдал, 5 не сдал
+        // линии, 0 — ещё не было. Пальто с тетрадью: 1 у вас, 2 в гардеробе, 3 в бюро находок
+        public int coat;
+        public int tail;                // Незабудкин: 1 придёт сдавать хвост, 2 расписались не глядя, 4 сдал, 5 не сдал
         public int pair;                // Митя и Тася: 1 обещали помочь, 2 отказали, 3 нашлись, 4 объявление ушло в деканат, 5 нашлись сами
         public int cycle, breaks, obeyed;   // который раз идёт эта неделя; решений вопреки архиву и как в архиве
         public int krug; public bool hired; // Круглов: 1 говорит как всегда, 2 сбился; приказ подписан
         public string ending = "";
         public List<string> notes = new List<string>();
         public bool upBattery, upCoffee, upRag, upLoupe;
-        // вторая неделя: сколько раз подписан журнал «Сто процентов»; запасной: 1 учили, 2 хочет увидеть снег, 3 выгнали;
-        // Семёныч: 1 ключ взят, 2 ключ у декана, 3 отказали; о чём газета Веры: 1 фамилии, 2 проценты, 3 погода
-        public int att, spare, sem, press;
-        public bool lesha, basement, masksWere, mondayAgain;
+        // запасной: 1 учили, 2 хочет потрогать снег, 3 выгнали; о чём газета Веры: 1 фамилии, 2 зовёт на защиту, 3 погода
+        public int spare, press;
+        public bool masksWere;
         // сверка ведомости: с фамилией на реферате, с вариантом, с группой; проверка устных ответов
         public bool upWork, upVariant, upGroup, upAnswers;
         // расходники на столе

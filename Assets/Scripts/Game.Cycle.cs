@@ -6,22 +6,21 @@ using UnityEngine.UI;
 namespace Zachetku
 {
     /// <summary>
-    /// Главный сюжет: каждый учебный год повторяет предыдущий по сценарию, а ваше повышение в нём — описка.
-    /// Здесь приказ о назначении, листки из архива, доцент Круглов с одной фразой на все дни и помехи, когда сценарий сбивается.
-    /// Сами сцены с Верой, деканом, Лисом и Семёнычем лежат в Game.Story.cs.
+    /// Главный сюжет: каждый учебный год повторяет предыдущий по плану, а вашего повышения в плане нет.
+    /// Здесь приказ о назначении, листки из архива, доцент Круглов с одной фразой на все дни и помехи, когда план сбивается.
+    /// Остальные сцены лежат в Game.Story.cs, последний день в Game.Defence.cs.
     /// </summary>
     public partial class Game
     {
         const string Krug = "Доцент Круглов, аудитория 213", KrugLine = "Ну что, по кофейку и в бой? Зима в этом году рано.";
-        const int BreaksNeeded = 7;
         bool again;                     // концовка «Новый учебный год»: сразу снова понедельник
 
         // ---------------------------------------------------------------- который это круг
         static string CyclesKey { get { return SaveKey + ".cycles"; } }
         static int Cycles { get { return PlayerPrefs.GetInt(CyclesKey, 0); } }
-        /// <summary>Год закончился. Если сценарий не сломан, следующая неделя помнит, что вы здесь уже были.</summary>
-        static void CloseYear(string ending) { if (ending == "break") PlayerPrefs.DeleteKey(CyclesKey); else PlayerPrefs.SetInt(CyclesKey, Cycles + 1); }
-        static SaveState NewWeek(int mode) { return new SaveState { mode = mode, cycle = Cycles }; }
+        /// <summary>Год закончился. Если план не сломан, следующая игра помнит, что вы здесь уже были.</summary>
+        static void CloseYear(string ending) { if (ending == "break" || ending == "all" || ending == "clean") PlayerPrefs.DeleteKey(CyclesKey); else PlayerPrefs.SetInt(CyclesKey, Cycles + 1); }
+        static SaveState NewWeek(int mode) { return new SaveState { mode = mode, cycle = Cycles, plot = PlotVersion }; }
 
         // ---------------------------------------------------------------- приказ о назначении
         IEnumerator OrderScreen()
@@ -38,7 +37,7 @@ namespace Zachetku
             var sign = Ui.Txt(n, "Преподаватель", 340, 780, 390, 56, 40, old ? Ui.Hex(0x7a7468) : Ui.Hex(0x20365a), TextAnchor.MiddleLeft, Ui.Hand); sign.enabled = old;
 
             var r = Ui.Img(p, "book", 1110, 70, 700, 620).transform;
-            Ui.Txt(r, "МОЙ БЛОКНОТ", 64, 36, 580, 44, 31, Ui.Hex(0x34507a), TextAnchor.MiddleLeft, null, FontStyle.Bold);
+            Ui.Txt(r, "БЛОКНОТ", 64, 36, 580, 44, 31, Ui.Hex(0x34507a), TextAnchor.MiddleLeft, null, FontStyle.Bold);
             Ui.Fit(Ui.Txt(r, old ? Content.OrderAgain : Content.OrderThoughts, 64, 100, 576, 470, 29, Ui.Hex(0x20365a), TextAnchor.UpperLeft, Ui.Hand), 20);
             MenuButton(); Button go = null;
             go = Ui.Btn(p, old ? "Подпись уже стоит. Приступить" : "Расписаться и приступить", 1110, 760, 700, 110, Ui.Lamp, () => { if (signed) return; signed = true; go.interactable = false; sign.enabled = true; Sfx.Play("stamp"); }, 34);
@@ -67,14 +66,14 @@ namespace Zachetku
         {
             if (v == st.Expected)
             {
-                s.correctTotal++; s.breaks++; int got = EarnPay(k); React("shock"); StartCoroutine(Glitch(.4f + .05f * s.day));
+                s.correctTotal++; s.breaks++; if (!s.woken.Contains(st.last)) s.woken.Add(st.last); int got = EarnPay(k); React("shock"); StartCoroutine(Glitch(.4f + .05f * s.day));
                 ShowSlip("Верно. +" + got + " ₽" + HalfNote + (st.flaws.Count > 0 ? "\nПричина: " + Reasons(st) : "") + "\n" + st.breakNote, Ui.Green);
-                Note(st.ShortName + ": в архиве записано другое. Вы решили сами."); return true;
+                Note(st.ShortName + ": в листке было другое, но вы поставили по-честному."); return true;
             }
             if (v != st.script) return false;
             s.obeyed++; int paid = EarnPay(k); if (st.flaws.Contains(Flaw.Double)) s.doublesPassed++;
-            Sfx.Play("dread", .7f); ShowSlip("Всё как в архиве. +" + paid + " ₽" + HalfNote + "\nПо правилам это ошибка (" + (st.flaws.Count > 0 ? Reasons(st) : "нарушений не было") + "), но её никто не заметил.", Ui.Lamp);
-            Note(st.ShortName + ": вы поставили то же, что в архиве."); return true;
+            Sfx.Play("dread", .7f); ShowSlip("Всё как в листке. +" + paid + " ₽" + HalfNote + "\nПо правилам это ошибка (" + (st.flaws.Count > 0 ? Reasons(st) : "нарушений не было") + "), но её никто не заметил.", Ui.Lamp);
+            Note(st.ShortName + ": вы поставили то, что записано в листке."); return true;
         }
 
         // ---------------------------------------------------------------- помехи: сценарий сбился
@@ -113,12 +112,25 @@ namespace Zachetku
         {
             yield return Enter("krug");
             yield return Line(Krug, "С повышением, коллега! " + KrugLine);
+            yield return Line(Krug, "Ёлку вот купил. Каждый год покупаю, а наряжать почему-то не успеваю.");
             var o = new List<string> { "«По кофейку» (нервы +3)", "«Она каждый год рано»" }; if (s.cycle > 0) o.Add("Сказать это вместе с ним, слово в слово");
             yield return Pick(o.ToArray());
             if (picked == 0) { Nerves(3); yield return Line(Krug, "Вот это я понимаю. Ладно, побежал. Двадцать лет бегу."); }
-            else if (picked == 1) yield return Line(Krug, "Да? А я каждый год удивляюсь. Наверное, это и есть молодость. Ладно, побежал. Двадцать лет бегу.");
-            else { Nerves(-3); StartCoroutine(Glitch(.4f)); yield return Line(Krug, "...рано. Ха. Как это вы... Ну что, по кофейку и... Извините. Голова."); Note("Вы знали, что скажет Круглов. Слово в слово."); }
-            yield return Leave(true);
+            else if (picked == 1) yield return Line(Krug, "Да? А я каждый год удивляюсь. Ладно, побежал. Двадцать лет бегу.");
+            else { Nerves(-3); StartCoroutine(Glitch(.4f)); yield return Line(Krug, "...бегу. Ха. Как это вы... Ну что, по кофейку и... Извините. Голова."); Note("Вы знали, что скажет Круглов. Слово в слово."); }
+            Note("Сосед по коридору, доцент Круглов, поздравил с повышением. Каждый год покупает ёлку и ни разу её не нарядил."); yield return Leave(true);
+        }
+
+        IEnumerator Archive2()
+        {
+            yield return Enter("zina");
+            yield return Line(Zina, "Вам по новой должности положен архив. Рядовым преподавателям его не показывают. Распишитесь за доступ.");
+            yield return Line("", "Ведомости за три прошлых декабря. Те же фамилии, те же оценки, та же клякса в углу.");
+            yield return Line(Zina, "Копирка, наверное, сбилась. Листки буду прикладывать к студентам. Там прошлые годы и оценка на этот раз. Уже вписана.");
+            yield return Pick("«Вписана? Студент же ещё не приходил»", "«А кто был ответственным до меня?» (−5 минут)");
+            if (picked == 0) yield return Line(Zina, "Деканат любит заранее. Но печать у вас. Вы посмотрите, как человек сдаст, и сами решите.");
+            else { Spend(5); yield return Line(Zina, "Был кто-то. Вежливый, в пальто. А фамилию не помню. Странно: я двадцать лет всех помню."); }
+            Sfx.Play("paper"); Note("В архиве ведомости за три года совпадают до кляксы. Оценки на этот год уже вписаны в листки."); yield return Leave(false);
         }
 
         IEnumerator Krug3()
@@ -129,41 +141,51 @@ namespace Zachetku
             yield return Pick("Договорить за него", "Кивнуть и промолчать (нервы +3)");
             if (picked == 0)
             {
-                s.krug = 2; s.evidence++; yield return Line("Вы", "«Ладно, побежал. Двадцать лет бегу». Вы ведь это сейчас скажете?");
+                s.krug = 2; yield return Line("Вы", "«Ладно, побежал. Двадцать лет бегу». Вы ведь это сейчас скажете?");
                 StartCoroutine(Glitch(.6f)); yield return Line(Krug, "Двадцать лет бе... Подождите. А дальше что? У меня там дальше ничего нет.");
-                Note("Круглов каждый день говорит одно и то же, а дальше у него ничего нет. Улика.");
+                Note("Круглов каждый день говорит одно и то же. Вы договорили за него, и он сам этого испугался.");
             }
-            else { s.krug = 1; Nerves(3); yield return Line(Krug, "Ладно, побежал. Двадцать лет бегу."); Note("Круглов третий день говорит одну и ту же фразу."); }
+            else { s.krug = 1; Nerves(3); yield return Line(Krug, "Ладно, побежал. Двадцать лет бегу."); Note("Круглов третий день говорит одну и ту же фразу. С той же паузой."); }
             yield return Leave(true);
         }
 
-        IEnumerator Krug10()
+        IEnumerator Krug5()
         {
-            if (s.krug != 2)
-            {
-                yield return Enter("krug"); yield return Line(Krug, KrugLine);
-                yield return Line("", "Он говорит это стене. Потом поворачивается и говорит вам. Потом двери.");
-                Nerves(-4); yield return Line(Krug, "Ладно, побежал. Двадцать лет бегу."); Note("Круглов говорит свою фразу, даже когда слушать некому."); yield return Leave(true); yield break;
-            }
-            yield return Line("", "Круглов сегодня не зашёл. На двери 213-й нет таблички, только четыре дырочки от шурупов.");
+            yield return Enter("krug");
+            yield return Line(Krug, s.krug == 2 ? "Я вас искал. Вы в среду договорили за меня фразу, и я с тех пор не сплю." : "Коллега, странное дело. Я вчера записал, что скажу сегодня жене. И сказал. Слово в слово.");
+            yield return Line(Krug, "Я проверил: у меня каждый день один и тот же. И каждый год. Ёлка куплена, а Нового года я ни одного не помню.");
+            yield return Line(Krug, "Завтра сделаю что-нибудь не так. Скажу «чай» вместо «кофе». Как думаете, можно?");
+            yield return Pick("«Можно. Начните прямо сейчас»", "«Лучше не надо. Не выделяйтесь»");
+            if (picked == 0) { s.krug = 2; Nerves(4); StartCoroutine(Glitch(.4f)); yield return Line(Krug, "Чай. Ча-ай. Слушайте, а ведь это другое слово! Завтра зайду, расскажу, как пошло."); }
+            else yield return Line(Krug, "Не выделяться... Я двадцать лет не выделялся. Нет, я всё-таки скажу. Завтра зайду, расскажу.");
+            Note("Круглов понял, что его дни повторяются. Завтра он решил сказать «чай» вместо «кофе» и потом зайти."); yield return Leave(true);
+        }
+
+        IEnumerator Krug6()
+        {
+            yield return Line("", "Круглов не зашёл. На двери 213-й нет таблички, только четыре дырочки от шурупов.");
             yield return Enter("zina");
             yield return Line(Zina, "Круглов? Не знаю такого. Там кладовка. Я туда двадцать лет швабры ставлю.");
-            yield return Line("", "На вашем подоконнике стоит его стакан. Кофе ещё горячий.");
-            yield return Pick("«Это его стакан. Вспомните» (нервы −4)", "Молча забрать стакан себе");
-            if (picked == 0) { Nerves(-4); s.evidence++; yield return Line(Zina, "Кладовка, говорю. ...А почему у меня в блокноте записано: «Круглову без сахара»?"); Note("Круглова вычеркнули, и его никто не помнит. Остались стакан и запись у Зины. Улика."); }
-            else { yield return Line(Zina, "Берите. Хороший кофе. Кто-то ведь его сварил."); Note("Круглова больше нет, и его никто не помнит. Стакан у вас."); }
+            yield return Line("", "На вашем подоконнике стоит его стакан, с монограммой. Кофе ещё горячий.");
+            yield return Pick("«Это его стакан. Вспомните» (нервы −4)", "Сделать вид, что так и надо (нервы +4)");
+            if (picked == 0) { Nerves(-4); Proof("krug"); yield return Line(Zina, "Кладовка, говорю. ...А почему у меня в блокноте записано: «Круглову без сахара»?"); Note("Круглов сделал что-то не по плану, и его вычеркнули. Никто его не помнит. Остался стакан. Улика."); }
+            else { Nerves(4); yield return Line(Zina, "Вот и хорошо. Стакан я вымою. Кто-то же его тут забыл."); Note("Круглов сделал что-то не по плану и пропал. Никто его не помнит, стакан унесла Зина."); }
             yield return Leave(false);
         }
 
-        IEnumerator Archive2()
+        IEnumerator Deja7()
         {
-            yield return Enter("zina");
-            yield return Line(Zina, "Вам по новой должности положен архив. Распишитесь за доступ. Рядовым его не выдавали.");
-            yield return Line(Zina, "Там, правда, копирка сбилась. Двадцать третий год, двадцать четвёртый, двадцать пятый: всё одно и то же.");
-            yield return Pick("Расписаться за архив", "«А кто был ответственным до меня?» (−5 минут)");
-            if (picked == 1) { Spend(5); yield return Line(Zina, "Был кто-то. Вежливый. Печать оставил, очки оставил. А фамилию, видно, забрал с собой."); }
-            Sfx.Play("paper"); yield return Line(Zina, "Листки буду прикладывать к студентам. Вы им сильно не верьте. Или верьте. Я двадцать лет ношу, а не читала.");
-            Note("Вам открыли архив. Ведомости за разные годы совпадают до запятой."); yield return Leave(false);
+            const string Deja = "Павел Дежавин, ИС-21"; bool passed = s.woken.Contains("Дежавин");
+            yield return Enter("dejavin");
+            yield return Line(Deja, passed ? "Здравствуйте. Вы мне во вторник поставили зачёт. А я все прошлые годы на этом месте вылетал." : "Здравствуйте. Вы мне во вторник поставили незачёт. Четвёртый год подряд. И я все четыре помню.");
+            yield return Line(Deja, "Я вспомнил прошлый декабрь. И позапрошлый. Я не один такой. Вспоминают те, у кого хоть что-то вышло не как записано.");
+            yield return Line(Deja, "Сотрудников вычёркивают сразу, а студентов всех разом, сводной ведомостью. У нас есть время до двадцать восьмого.");
+            yield return Line(Deja, "Мы пишем об этом курсовые. Деканат скажет, что таких тем не бывает. Нам нужен руководитель.");
+            yield return Pick("«Я буду вашим руководителем»", "«Сначала докажите, что год повторяется»", "«Это опасно. Возьмите другую тему»");
+            if (picked == 0) { s.principle++; yield return Line(Deja, "Спасибо! Тогда ставьте всем по-честному, а не по листку. Кому поставите, тот вспомнит и придёт на защиту."); }
+            else if (picked == 1) { Nerves(-3); yield return Line(Deja, "Вспомните двадцать девятое декабря. Любое. Хоть одно."); yield return Line("", "Вы вспоминаете ёлочные базары, метель, двадцать восьмое. Дальше сразу сентябрь."); }
+            else yield return Line(Deja, "Другую мы уже писали. Каждый год. Мы всё равно придём, двадцать восьмого.");
+            Note("Дежавин и ещё несколько студентов помнят прошлые годы. 28 декабря они защищают об этом курсовые."); Note("Кому вы ставите по-честному, а не по листку, тот вспоминает и приходит на защиту."); yield return Leave(true);
         }
     }
 }

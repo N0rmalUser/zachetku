@@ -17,7 +17,7 @@ namespace Zachetku
         static readonly float[] MinuteLengths = { 1.4f, .9f, .65f };   // сколько реальных секунд длится игровая минута
         int StrikeLimit { get { return StrikeLimits[s.mode]; } }
         float SecondsPerMinute { get { return MinuteLengths[s.mode]; } }
-        Subject Today { get { return Content.Subjects[s.endless ? (s.wave - 1) % Content.Subjects.Length : s.day - 1]; } }
+        Subject Today { get { return Content.Subjects[s.endless ? (s.wave - 1) % Content.Subjects.Length : Mathf.Min(s.day, Content.Days) - 1]; } }
         static readonly Decks decks = new Decks(); List<Question> bookQuestions = new List<Question>();
 
         [Tooltip("0 — каждый раз новая неделя")] public int seed;
@@ -70,7 +70,20 @@ namespace Zachetku
                 if (over) { yield return EndingScreen(); yield break; }
                 s.day++;
             }
-            yield return EndingScreen();
+            // последний день: очереди нет, только защита курсовых
+            Save(); morning = true; yield return BriefingScreen(); morning = false;
+            yield return DefenceDay(); yield return EndingScreen();
+        }
+        /// <summary>Понедельник 28 декабря, когда зачёты уже кончились.</summary>
+        bool Final { get { return !s.endless && s.day > Content.Days; } }
+
+        /// <summary>Сюжет переписан: старое сохранение продолжается с того же дня, деньги и покупки целы, а прежние зацепки забыты.</summary>
+        const int PlotVersion = 2;
+        static void Upgrade(SaveState o)
+        {
+            if (o.plot >= PlotVersion) return;
+            o.plot = PlotVersion; o.fox = o.vera = o.dean = o.evidence = o.coat = o.tail = o.pair = o.krug = o.spare = o.press = 0; o.secret = o.suit = o.ears = o.bleach = false; o.hired = o.hired || o.day > 1; o.ending = "";
+            o.proofs.Clear(); o.woken.Clear(); o.notes.Clear();
         }
 
         void Save() { PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(s)); PlayerPrefs.Save(); }
@@ -108,7 +121,6 @@ namespace Zachetku
             if (AssistDay && !over && assistTotal > 0) yield return StoryScene("assist2");
             // Сюжет не пропадает, даже если день кончился раньше
             foreach (var item in queue) if (item.story != null && !played.Contains(item) && !over && StoryReady(item.story)) yield return StoryScene(item.story);
-            if (s.day == Content.Days && !over && !s.endless) { StopMidEvents(); yield return StoryScene("finale"); }
             shiftOn = false;
             if (!over && s.ending == "") Say("ЗВОНОК", queueLeft > 0 ? "17:00. Остальные придут на пересдачу: " + queueLeft + "." : "Очередь кончилась. Можно идти домой.");
             yield return new WaitForSeconds(over || s.ending != "" ? .8f : 1.8f);

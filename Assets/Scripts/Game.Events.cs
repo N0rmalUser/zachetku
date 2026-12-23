@@ -139,11 +139,11 @@ namespace Zachetku
                 BuildActor("foxmask"); faceIdle = faceBlink = faceTalk = Resources.Load<Texture2D>("Art/furry_" + kind); student.texture = faceIdle; student.gameObject.SetActive(true);
                 Sfx.Play("furry", .7f); yield return SlideStudent(-420, 0, .7f);
                 yield return Line("Студент в костюме", PickLine(FurryPleas));
-                yield return Pick("Выпустить через запасной выход (−10 минут, стая это запомнит)", "Правила есть правила. Взять тряпку (+150 ₽)"); int c = picked;
+                yield return Pick("Выпустить через запасной выход (−10 минут, Лис это запомнит)", "Правила есть правила. Взять тряпку (+150 ₽)"); int c = picked;
                 if (c == 0)
                 {
                     s.fox++; Spend(10); yield return Line("Студент в костюме", "Спасибо! Я вам потом курсовую сдам. Сам напишу!");
-                    if (s.day == Content.Days && !s.suit && s.fox >= 4) { s.suit = true; yield return Line("Студент в костюме", "И вот. Лис просил передать. Молния на спине."); Note("Стая передала вам костюм степного волка."); ShowSlip("У вас костюм степного волка.", Ui.Lamp); }
+                    if (s.day == Content.Days && !s.suit && s.fox >= 2) { s.suit = true; yield return Line("Студент в костюме", "И вот. Лис просил передать. Молния на спине."); Note("Стая передала вам костюм степного волка."); ShowSlip("У вас костюм степного волка.", Ui.Lamp); }
                     yield return Leave(true);
                 }
                 HideStudent(); CloseStory(); pauses = Mathf.Max(0, pauses - 1);
@@ -280,15 +280,16 @@ namespace Zachetku
             var c = Ui.Img(desk, "cat", desk.sizeDelta.x, 470, 650, 320, null, true); cat = c.gameObject;
             int pets = 0; c.gameObject.AddComponent<Button>().onClick.AddListener(() => { pets++; Sfx.Play("purr"); React("warm", 1); });
             Sfx.Play("mew"); ShowSlip(PickLine(Content.CatLines), Ui.Lamp);
-            for (float t = 0; t < 1; t += Time.deltaTime / .7f) { c.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(desk.sizeDelta.x, 90, Mathf.SmoothStep(0, 1, t)), -470 + Mathf.Abs(Mathf.Sin(t * 12)) * 14); yield return null; }
+            for (float t = 0; t < 1; t += Time.deltaTime / .7f) { if (!c) yield break; c.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(desk.sizeDelta.x, 90, Mathf.SmoothStep(0, 1, t)), -470 + Mathf.Abs(Mathf.Sin(t * 12)) * 14); yield return null; }
             float wait = 35; int seen = 0; float squash = 0;
             while (pets < 6 && wait > 0)
             {
+                if (!c) yield break;   // стол уже убрали вместе с котом
                 wait -= Time.deltaTime; if (pets != seen) { seen = pets; squash = 1; } squash = Mathf.Max(0, squash - Time.deltaTime * 5);
                 c.rectTransform.localScale = new Vector3(1 + squash * .05f, 1 - squash * .08f + Mathf.Sin(Time.time * 2) * .008f, 1); yield return null;
             }
             if (pets >= 6) { Nerves(8); Sfx.Play("mew"); ShowSlip("Кот доволен. Нервы +8.", Ui.Green); }
-            for (float t = 0; t < 1; t += Time.deltaTime / .7f) { c.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(90, desk.sizeDelta.x + 20, t), -470); yield return null; }
+            for (float t = 0; t < 1; t += Time.deltaTime / .7f) { if (!c) yield break; c.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(90, desk.sizeDelta.x + 20, t), -470); yield return null; }
             Destroy(cat);
         }
 

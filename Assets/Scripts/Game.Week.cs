@@ -36,7 +36,6 @@ namespace Zachetku
             bool second = !s.endless && s.day > Content.WeekDays; if (second && s.maskDay > 0 && s.maskDay <= Content.WeekDays) { s.masksWere = true; s.maskDay = 0; }
             s.maskDay = PlanDay(s.maskDay, from, s.endless || second ? last : Content.WeekDays, s.egorDay, s.assistDay); s.flirtDay = PlanDay(s.flirtDay, from, last, s.maskDay, s.egorDay);
             if (s.egorState == 0 && s.egorDay == Cycle) s.egorState = 1;
-            SecondMonday(); CoatMorning();
         }
 
         int PlanDay(int day, int from, int last, params int[] busy)
@@ -54,10 +53,9 @@ namespace Zachetku
             if (s.flirtDay == Cycle) l.Add("<b>Из курилки:</b> одна четверокурсница три вечера учила не билеты, а комплименты преподавателю. Говорят, выучила хорошо.");
             if (EgorDay) l.Add("<b>Староста Егор Креветкин потерял документы на стипендию всего потока.</b> Пока их нет, кафедра платит за каждого студента вдвое меньше: " + Pay / 2 + " ₽. Папка розовая. Нашедшему вернут всё удержанное.");
             else if (FolderDay) l.Add("<b>Розовую папку Креветкина видели в вашей аудитории.</b> Поглядывайте на стол: внутри стипендия и ваши " + s.egorDebt + " ₽.");
-            if (AssistDay) l.Add("<b>На день к вам приставлен ассистент Аркадий.</b> Обводит на бумагах всё, что ему кажется: фиолетовым — «нарушение», бирюзовым — «порядок». Ошибается примерно через раз, проверяйте.");
+            if (AssistDay) l.Add("<b>На день к вам приставлен ассистент Аркадий.</b> Он обводит бумаги: фиолетовым — «нарушение», бирюзовым — «порядок». Обычно прав, но примерно один раз из пяти ошибается. Последнее слово за вами.");
             if (s.envelopes > 0) l.Add("<b>Полиция интересуется конвертами на кафедрах.</b> На вас их " + s.envelopes + ", всего " + s.dirty + " ₽. Ждите гостя.");
             if (!s.endless && (s.day == 10 || s.day == 11) && s.tail == 1) l.Add("<b>Профессор Незабудкин третий час требует в читальном зале методичку Незабудкина.</b> Методичка на руках. У Незабудкина.");
-            if (!s.endless && s.day == Content.Days && s.tail == 3) l.Add("<b>Дипломы с подписью А. Л. Незабудкина признаны недействительными.</b> Список на трёх страницах, вы на второй. За новый бланк с вас удержат 300 ₽.");
             return l;
         }
 
@@ -76,7 +74,6 @@ namespace Zachetku
         {
             egorHelpIn = s.egorHelp > 0 ? 2 : -1;   // долг за креветки мог остаться со вчера
             egorComes = false; folder = null; assistRight = assistTotal = 0;
-            if (!s.endless && s.day == Content.Days && s.tail == 3) { s.money -= 300; dayFines += 300; RefreshStatus(); }
             policeIn = s.envelopes > 0 ? Random.Range(2, 4) : -1;   // за вчерашние конверты придут обязательно
         }
         IEnumerator MorningVisits()
@@ -188,7 +185,7 @@ namespace Zachetku
         {
             yield return Enter("assist");
             yield return Line(Assist, "Аркадий, педпрактика, первый день! Мне сказали: садись и помогай. Я буду обводить всё подозрительное.");
-            yield return Line(Assist, "Фиолетовым — где нарушение. Бирюзовым — где порядок. Я доверяю интуиции. Она у меня по расписанию: через раз.");
+            yield return Line(Assist, "Фиолетовым — где нарушение. Бирюзовым — где порядок. В четырёх случаях из пяти я прав, я считал. Пятый слушайте вполуха.");
             yield return Pick("«Хорошо. Но решаю я»", "«Обводите карандашом. Тупым»", "«Вы сами-то студенческий покажете?»");
             yield return Line(Assist, picked == 0 ? "Конечно! А если я прав, вы кивните. Если не прав, тоже кивните, мне приятно." : picked == 1 ? "У меня только два фломастера. Зато какие!" : "Я его обвёл и теперь фото не видно.");
             yield return Leave(true); Note("Весь день помогал ассистент Аркадий. Как мог.");
@@ -209,9 +206,9 @@ namespace Zachetku
             var pool = Generator.FlawsForDay(s.day).ToList(); int n = Random.value < .6f ? 2 : 1; var text = new List<string>();
             for (int i = 0; i < n; i++)
             {
-                var real = pool.Where(f => st.flaws.Contains(f)).ToList(); var from = real.Count > 0 && Random.value < .5f ? real : pool;
+                var real = pool.Where(f => st.flaws.Contains(f)).ToList(); var from = real.Count > 0 && Random.value < .75f ? real : pool;
                 var f0 = from[Random.Range(0, from.Count)]; pool.Remove(f0);
-                bool has = st.flaws.Contains(f0), right = Random.value < .5f, claim = right ? has : !has; assistTotal++; if (right) assistRight++;
+                bool has = st.flaws.Contains(f0), right = Random.value < .8f, claim = right ? has : !has; assistTotal++; if (right) assistRight++;
                 text.Add("<color=" + (claim ? "#6a2fa0>" : "#1f6f7c>") + (claim ? "✗ " : "✓ ") + Content.AssistRemarks[f0][claim ? 0 : 1] + "</color>"); Ring(f0, claim);
             }
             var p = Ui.Img(front, "ui_panel", 790, 354, 292, 116, Ui.Hex(0xf2e27a)); assistNote = p.gameObject;
