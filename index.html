@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Зачётку, пожалуйста</title>
-<meta name="description" content="Вы преподаватель на зачётной неделе: шесть дней, очередь студентов, одна грязная тряпка.">
+<meta name="description" content="Вы преподаватель, на котором все зачёты потока: две недели, очередь студентов, одна грязная тряпка.">
 <style>
   html, body { margin: 0; height: 100%; background: #0b0d0d; overflow: hidden; }
   #game { display: block; width: 100vw; height: 100vh; height: 100dvh; outline: none; touch-action: none; }
@@ -21,15 +21,15 @@
   <div id="track"><div id="bar"></div></div>
   <div id="note" role="status">Загружаем игру…</div>
 </div>
-<script src="Build/89296cbdb996de33dd1b8b4b73612575.loader.js"></script>
+<script src="Build/66d7be5c9d04ea8513b334f40ee41d42.loader.js"></script>
 <script>
   var load = document.getElementById("load"), bar = document.getElementById("bar"), note = document.getElementById("note"), canvas = document.getElementById("game");
   function fail(text) { load.style.display = "flex"; note.textContent = "Игра не запустилась: " + text; }
   if (typeof createUnityInstance === "undefined") fail("файлы игры не загрузились. Обновите страницу.");
   else createUnityInstance(canvas, {
-    dataUrl: "Build/2d66c46112b3dd32216f5c7c098b4a82.data.unityweb",
-    frameworkUrl: "Build/3546c02db704bb39f5b93b30f0a39d3d.framework.js.unityweb",
-    codeUrl: "Build/d50d317b8ee5a22e50aa606dcafacc2d.wasm.unityweb",
+    dataUrl: "Build/28e88718e736801c6d869186269a3140.data.unityweb",
+    frameworkUrl: "Build/8afff5b50e1529a88e88f02f2f7cd7c6.framework.js.unityweb",
+    codeUrl: "Build/8c6c37b58b08649667ea782499705662.wasm.unityweb",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "Kafedra13",
     productName: "Зачётку, пожалуйста",
