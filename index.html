@@ -21,15 +21,15 @@
   <div id="track"><div id="bar"></div></div>
   <div id="note" role="status">Загружаем игру…</div>
 </div>
-<script src="Build/d462b12cca145ab8537aecd5839c8e78.loader.js"></script>
+<script src="Build/57e21b9773dbb423c3d5f4af3dc48353.loader.js"></script>
 <script>
   var load = document.getElementById("load"), bar = document.getElementById("bar"), note = document.getElementById("note"), canvas = document.getElementById("game");
   function fail(text) { load.style.display = "flex"; note.textContent = "Игра не запустилась: " + text; }
   if (typeof createUnityInstance === "undefined") fail("файлы игры не загрузились. Обновите страницу.");
   else createUnityInstance(canvas, {
-    dataUrl: "Build/5dedf5725520a8d7212efc1a8e88a2d3.data.unityweb",
-    frameworkUrl: "Build/5af70009390dccf3bcc6bf2ea0bb335b.framework.js.unityweb",
-    codeUrl: "Build/c24f8eaa60dd5bd34b8f0542050ded20.wasm.unityweb",
+    dataUrl: "Build/a46726f00d835a9fb3b1403106a7f90c.data.unityweb",
+    frameworkUrl: "Build/d1f61d46db14708e9fc453dbe6f77d2e.framework.js.unityweb",
+    codeUrl: "Build/19cda3cdda9fbfd3f6e0dab0d838a368.wasm.unityweb",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "Kafedra13",
     productName: "Зачётку, пожалуйста",
