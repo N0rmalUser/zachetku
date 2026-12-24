@@ -31,6 +31,7 @@ namespace Zachetku
         void LookAt(Quirk q)
         {
             if (!shiftOn || pauses > 0 || paused) return;
+            if (q == Quirk.Snow && quirk != q && OpenWindow()) return;
             if (quirk != q || q == Quirk.None) { if (q != Quirk.Name) Say("Вы", Content.Calm[(int)q]); return; }
             SetQuirk(Quirk.None); s.noticed++; noticedToday++; Nerves(4); Sfx.Play("good", .5f); ShowSlip(Content.Noticed[(int)q] + " Нервы +4.", Ui.Green);
         }

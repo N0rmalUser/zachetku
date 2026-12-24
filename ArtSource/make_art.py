@@ -1068,3 +1068,49 @@ def make_items():
     w,h=64,64; a=new(w,h); yy,xx=np.mgrid[:h,:w]; t=np.arctan2(yy-32,xx-32); q=np.hypot(xx-32,yy-32); edge=24+3*np.sin(t*3+1)+2*np.sin(t*5+2)
     k=(q<edge-9)|((q<edge-4)&((xx+yy)%2==0))|((q<edge)&(xx%2==0)&(yy%2==0)); put(a,k,(16,14,22)); save(a,"blot")
 make_items()
+
+# ---------------------------------------------------------------- гости: Любомир Теодорович, Белых, корзина и запах из сумки
+def make_guests():
+    def dr(f,w=W,h=H): im,d=L(w,h); f(d); return m(im)
+    def art(n): return np.asarray(Image.open(os.path.join(OUT,n+".png")).convert("RGBA"))
+    # дед: лысина, седые пряди над ушами
+    f,d=L()
+    for s in (-1,1):
+        for x,y,r in ((31,44,6),(30,52,6),(33,37,5),(31,59,5)): d.ellipse((CX+s*x-r,y-r,CX+s*x+r,y+r),255)
+    cut(d,[(37,70),(37,34),(83,34),(83,70)]); hair("13",f)
+    # морщины, мешки под глазами, складки у рта
+    a=new(); dark=(170,122,96)
+    for y,x0,x1 in ((33,47,73),(37,45,75),(41,49,71)): put(a,dr(lambda d:d.arc((x0,y-2,x1,y+4),200,340,255,1)),dark)
+    for s in (-1,1):
+        put(a,dr(lambda d:d.line((CX+s*7,76,CX+s*13,85),255,1)),dark); put(a,dr(lambda d:d.line((CX+s*20,62,CX+s*24,59),255,1)),dark); put(a,dr(lambda d:d.line((CX+s*20,65,CX+s*24,66),255,1)),dark)
+    save(a,"acc_ded")
+    # кардиган, из карманов торчат буклеты, в руках веер брошюр
+    a=new(); form(a,dr(lambda d:torso(d,45)),(142,116,82),r=8)
+    form(a,dr(lambda d:d.polygon([(48,100),(72,100),(60,136)],255)),(222,216,196),r=3); put(a,dr(lambda d:d.line((60,106,60,139),255,2)),(84,64,44))
+    for y in (118,128): put(a,m_ellipse(64,y,1.4,1.4),(226,196,110))
+    for x,y,c in ((22,112,(214,84,74)),(27,110,(88,150,190)),(32,113,(236,200,92))): q=dr(lambda d:d.polygon([(x,y),(x+7,y-2),(x+9,y+14),(x+2,y+16)],255)); put(a,q,(40,30,30)); put(a,erode(q),c)
+    q=dr(lambda d:d.rectangle((19,124,43,137),255)); form(a,q,(124,100,70),r=3)
+    for k,c in enumerate(((236,200,92),(120,176,110),(214,84,74),(236,230,210),(88,150,190))):
+        t=math.radians(-125+k*26); bx,by=88,139; ux,uy=math.cos(t),math.sin(t); vx,vy=-uy,ux
+        q=dr(lambda d:d.polygon([(bx-vx*5,by-vy*5),(bx+vx*5,by+vy*5),(bx+ux*27+vx*6,by+uy*27+vy*6),(bx+ux*27-vx*6,by+uy*27-vy*6)],255)); put(a,q,(40,30,30)); put(a,erode(q),c)
+    save(a,"body_lubomir")
+    # Белых: плотный, жилетка поверх рубашки, галстук
+    a=new(); form(a,dr(lambda d:d.polygon([(44,102),(76,102),(104,108),(114,118),(119,139),(1,139),(6,118),(16,108)],255)),(178,192,204),r=9)
+    v=dr(lambda d:[d.polygon([(40,105),(52,104),(60,122),(68,104),(80,105),(94,139),(26,139)],255),d.ellipse((24,118,96,170),255)]); form(a,v,(104,58,64),r=9)
+    put(a,v&(((np.indices((H,W))[1]+np.indices((H,W))[0])%8)==0)&erode(v),(132,78,80))
+    form(a,dr(lambda d:[d.polygon([(48,99),(60,111),(45,117)],255),d.polygon([(72,99),(60,111),(75,117)],255)]),(214,222,230),r=3); form(a,dr(lambda d:d.polygon([(56,109),(64,109),(62,114),(64,124),(60,127),(56,124),(58,114)],255)),(58,78,120),r=2)
+    for y in (128,135): put(a,m_ellipse(60,y,1.5,1.5),(214,180,110))
+    save(a,"body_belykh")
+    # проседь поверх тёмных волос, второй подбородок, румянец
+    a=new(); h=art("hair_0"); k=h[...,3]>0; yy,xx=np.indices((H,W)); inner=erode(k); side=np.clip((np.abs(xx-CX)-12)/18,0,1)
+    grey=inner&(rng.random((H,W))<.12+.62*side)&((xx%2==0)|(side>.7)); put(a,grey,(168,168,172))
+    put(a,dr(lambda d:d.arc((44,82,76,97),25,155,255,1)),(186,124,98))
+    for s in (-1,1): put(a,m_ellipse(CX+s*18,72,5,3)&((xx+yy)%2==0),(226,140,120))
+    save(a,"acc_belykh")
+    # мусорная корзина из проволоки
+    w,h=72,76; a=new(w,h); body=dr(lambda d:d.polygon([(5,12),(66,12),(58,73),(13,73)],255),w,h); yy,xx=np.indices((h,w)); put(a,body,(44,48,50))
+    net=body&(((xx+yy)%8<2)|((xx-yy)%8<2)); put(a,net,(130,140,142)); put(a,dr(lambda d:d.rectangle((13,70,58,74),255),w,h),(104,112,114))
+    put(a,dr(lambda d:d.ellipse((2,3,69,20),255),w,h),(176,186,188)); put(a,dr(lambda d:d.ellipse((6,6,65,17),255),w,h),(26,28,30)); save(a,"bin")
+    # запах: зелёная змейка
+    w,h=16,44; a=new(w,h); im,d=L(w,h); d.line([(8+4.5*math.sin(y/6.0),y) for y in range(2,42)],255,3); put(a,m(im),(150,170,70)); im,d=L(w,h); d.line([(7+4.5*math.sin(y/6.0),y) for y in range(4,40)],255,1); put(a,m(im),(200,214,112)); save(a,"stink")
+make_guests()

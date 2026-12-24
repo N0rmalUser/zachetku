@@ -7,29 +7,33 @@ using UnityEngine.UI;
 namespace Zachetku
 {
     /// <summary>
-    /// Последний день, понедельник 28 декабря: защита курсовых. Приходят те, кто понял, что год повторяется.
+    /// Последний день, понедельник 28 декабря: защита курсовых. Приходят сюжетные студенты, которые поняли, что год повторяется.
+    /// Здесь же раскрывается, кто пишет план: рецензент, он же декан.
     /// Декан возражает дважды: сначала про бумаги, потом про год. Ошиблись с ответом — он крепче держит печать, и её приходится перетягивать.
     /// Тексты лежат в Content.Defence.cs, что бывает потом — в Finale (Game.Story.cs).
     /// </summary>
     public partial class Game
     {
-        const int PassNeeded = 3, VeraThesis = 11;
-        RawImage rival; Texture2D rivalIdle, rivalBlink, rivalTalk; float rivalTalkUntil, rivalBlinkAt;
+        const int PassNeeded = 3;
+        RawImage rival, partner; Texture2D partnerFace; Texture2D rivalIdle, rivalBlink, rivalTalk; float rivalTalkUntil, rivalBlinkAt;
         bool tugging, tugWon; float grip;     // перетягивание печати; grip — насколько крепко держит декан
 
-        /// <summary>Кто придёт: Дежавин, ещё до троих из тех, кого вы оценили вопреки листку, и Вера. Меньше троих не бывает.</summary>
+        readonly Dictionary<Student, Content.Thesis> theses = new Dictionary<Student, Content.Thesis>();
+        /// <summary>Кто придёт: Дежавин, Гоша и Вера всегда. Митя с Тасей, если нашлись; Егор, если нашлась папка; Лис, если вы его не прогнали.</summary>
         List<int> Defenders()
         {
-            var all = Enumerable.Range(1, Content.ArchivedStudents.Length - 1).ToList(); var l = new List<int> { 0 };
-            var woken = all.Where(i => s.woken.Contains(Content.ArchivedStudents[i].last)).ToList(); int skip = Mathf.Max(0, woken.Count - 3);
-            l.AddRange(woken.Skip(skip)); if (l.Count == 1) l.Add(5);   // Понедельникова вспоминает и без вас
-            l.Add(VeraThesis); return l;
+            var l = new List<string> { "dejavin", "gosha" }; if (s.pair == 3 || s.pair == 5) l.Add("pair"); if (s.egorState == 2) l.Add("egor"); if (s.secret) l.Add("fox"); l.Add("vera");
+            return l.Select(id => System.Array.FindIndex(Content.Theses, t => t.id == id)).ToList();
+        }
+        static Look DefenderLook(string id, bool photo)
+        {
+            var l = ActorLook(id == "pair" ? "mitya" : id); if (photo && id == "fox") { l.bodyName = null; l.extra = null; l.body = 2; l.bodyColor = 3; } return l;   // в билете у Феликса ещё нет ушей
         }
 
         IEnumerator DefenceDay()
         {
             s.passed = 0; var gen = new Generator(seed != 0 ? seed + s.day : System.Environment.TickCount, decks); var who = Defenders();
-            queue = who.Select(i => new QueueItem { kind = ItemKind.Student, student = gen.MakeDefender(i, i == VeraThesis ? ActorLook("vera") : null) }).ToList(); bookQuestions = queue[0].student.book;
+            theses.Clear(); queue = who.Select(i => new QueueItem { kind = ItemKind.Student, student = gen.MakeDefender(i, DefenderLook(Content.Theses[i].id, false), DefenderLook(Content.Theses[i].id, true)) }).ToList(); for (int i = 0; i < who.Count; i++) theses[queue[i].student] = Content.Theses[who[i]]; bookQuestions = queue[0].student.book;
             clock = DayStart; pauses = 0; noticedToday = missedToday = mistakesToday = dayIncome = dayFines = dayServed = inspectorLeft = detectorCharges = 0; queueLeft = queue.Count; policeIn = egorHelpIn = -1;
             SetupShift(); PlaceCoat(); StartNerves(); thoughtAt = float.MaxValue;
             shiftOn = true; Sfx.Loop("gloom", .5f); yield return Fade(0);
@@ -40,46 +44,54 @@ namespace Zachetku
         IEnumerator Defence()
         {
             ShowRival(true); for (float t = 0; t < 1; t += Time.deltaTime / .7f) { rival.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(1100, 752, Mathf.SmoothStep(0, 1, t)), -176); yield return null; }
-            yield return Line(Dean, "Сидите, сидите. Защита курсовых. Я послушаю. И возражу.");
-            yield return Line(Dean, "Этих тем в плане нет. Этих студентов после двадцать восьмого тоже нет. Так что это недолго.");
+            yield return Line(Dean, "Сидите, сидите. Я сегодня рецензент. Чаю принёс, печенья. Ну, кто у нас первый?");
+            yield return Line("", "Он садится рядом, раскрывает сводную ведомость и снимает с ручки колпачок. Чернила фиолетовые.");
+            yield return Line("", "Этими чернилами в каждом листке из архива было написано «по плану».");
+            yield return Pick("«Это вы пишете план»", "«Одолжите ручку»");
+            if (picked == 0) yield return Line(Dean, "Двадцать лет. Думаете, легко каждый год придумывать снег? А потом вас повысили, и всё посыпалось.");
+            else yield return Line(Dean, "Не могу. Ей написан план. Заметили, да? А ведь двадцать лет никто не замечал.");
+            StartCoroutine(Glitch(.6f)); ShowRival(false); ShowRival(true, "deanbad"); yield return Line(Dean, "Жаль. Вы мне правда нравитесь. Но тут всем по плану незачёт. И на каждого у меня два возражения.");
             if (s.press == 2) yield return Line("", "Объявление в газете сработало: в дверях стоят студенты со всех курсов. Декан поправляет галстук.");
-            else if (s.woken.Count > 3) yield return Line("", "За дверью стоят и остальные, кому вы ставили не по листку. Они молчат, но декан их слышит.");
+            var door = s.woken.Where(x => x != "Дежавин").ToArray();
+            if (door.Length > 1) yield return Line("", "У двери стоят те, кому вы ставили по-честному: " + string.Join(", ", door.Take(4).ToArray()) + (door.Length > 4 ? " и другие" : "") + ". Печать в руке будто полегчала.");
             if (s.tail >= 4) yield return Line("", "На задней парте сидит профессор Незабудкин и ест пирожок. Почему-то становится спокойнее.");
             var year = Enumerable.Range(0, Content.YearObjections.Length).OrderBy(x => Random.value).ToList(); year.Remove(0); year.Insert(0, 0);   // первым всегда «год не повторяется»
-            var paper = Enumerable.Range(0, Content.PaperObjections.Length).OrderBy(x => Random.value).ToList(); int n = 0;
+            int n = 0;
             foreach (var item in queue)
             {
                 if (over) break;
-                yield return Defend(item.student, Content.PaperObjections[paper[n % paper.Count]], Content.YearObjections[year[n % year.Count]]); n++;
+                yield return Defend(item.student, theses[item.student], Content.YearObjections[year[n % year.Count]]); n++;
             }
             ShowRival(false);
         }
 
-        IEnumerator Defend(Student st, Content.Objection a, Content.Objection b)
+        IEnumerator Defend(Student st, Content.Thesis th, Content.Objection b)
         {
-            cur = st; ShowStudent(st); Sfx.Play("steps"); yield return SlideStudent(-420, 0, .7f); LayDocuments(st); ShowHands(st); clock = Mathf.Min(DayEnd - 30, clock + 70);
+            var a = th.paper;             cur = st; ShowStudent(st); Sfx.Play("steps"); if (th.id == "pair") { slip.gameObject.SetActive(false); ShowPartner(true); } yield return SlideStudent(-420, 0, .7f); LayDocuments(st); ShowHands(st); clock = Mathf.Min(DayEnd - 30, clock + 70);
             grip = 2 - (s.ready ? 1 : 0) - (s.press == 2 ? .7f : 0) - (s.tail >= 4 ? .5f : 0) - Mathf.Min(4, s.woken.Count) * .15f;
-            yield return Line(st.FullName, st.lines[0]);
+            yield return Line(th.speaker, st.lines[0]);
             // возражение про бумаги: ответ лежит на столе
             yield return Line(Dean, Fill(a.say, st)); yield return Pick(Content.PaperNames);
             if (picked.ToString() == a.proofs[0]) { grip -= .5f; Sfx.Play("good"); yield return Line("", Fill(a.show, st)); yield return Line(Dean, Fill(a.yes, st)); }
-            else { grip += 1; Nerves(-4); Sfx.Play("bad"); yield return Line(Dean, PickLine(Content.DeanWrong)); if (over) yield break; }
+            else { grip += 1; Upset(4); Sfx.Play("bad"); yield return Line(Dean, PickLine(Content.DeanWrong)); if (over) yield break; }
             // возражение про год: ответ в блокноте
             yield return Line(Dean, b.say);
             var have = s.proofs.Concat(new[] { "archive" }).Where(Content.ProofNames.ContainsKey).ToList(); var good = have.Where(x => b.proofs.Contains(x)).ToList();
             var ids = good.Take(2).Concat(have.Where(x => !good.Contains(x)).OrderBy(x => Random.value)).Take(4).OrderBy(x => Random.value).ToList();
             yield return Pick(ids.Select(x => Content.ProofNames[x]).Concat(new[] { "Ответить своими словами (нервы −6)" }).ToArray());
-            if (picked == ids.Count) { Nerves(-6); if (over) yield break; yield return Line("Вы", "Человек учился, пришёл и защитился. Для зачёта этого хватает."); yield return Line(Dean, "Для зачёта хватает. Для плана нет."); }
+            if (picked == ids.Count) { Upset(6); if (over) yield break; yield return Line("Вы", "Человек учился, пришёл и защитился. Для зачёта этого хватает."); yield return Line(Dean, "Для зачёта хватает. Для плана нет."); }
             else if (b.proofs.Contains(ids[picked])) { grip -= .5f; Sfx.Play("good"); StartCoroutine(Glitch(.4f)); yield return Line("", Content.ProofShow[ids[picked]]); yield return Line(Dean, b.yes); }
-            else { grip += 1; Nerves(-4); Sfx.Play("bad"); yield return Line("", Content.ProofShow[ids[picked]]); yield return Line(Dean, PickLine(Content.DeanWrong)); if (over) yield break; }
+            else { grip += 1; Upset(4); Sfx.Play("bad"); yield return Line("", Content.ProofShow[ids[picked]]); yield return Line(Dean, PickLine(Content.DeanWrong)); if (over) yield break; }
             yield return Line("", "Вы берёте печать. Декан хватается за неё с другой стороны.");
             storyPanel.gameObject.SetActive(false); yield return Tug(); storyPanel.gameObject.SetActive(true); ClearOptions(); storyWho.text = storyText.text = "";
             queueLeft--; dayServed++; s.checkedTotal++;
-            if (tugWon) { s.passed++; s.correctTotal++; Nerves(4); yield return StampAnimation(Verdict.Pass); StartCoroutine(Glitch(.5f)); yield return Line(st.FullName, st.lines[4]); }
-            else { Nerves(-6); yield return StampAnimation(Verdict.Fail); Sfx.Play("dread"); if (over) yield break; yield return Line(st.FullName, st.lines[5]); yield return Line("", "Фамилия в ведомости бледнеет. Через минуту вы уже не уверены, что там кто-то стоял."); }
-            Sfx.Play("steps", .7f); yield return SlideStudent(0, -620, .6f); ClearDocuments(); HideStudent(); cur = null;
+            if (tugWon) { s.passed++; s.correctTotal++; Nerves(4); yield return StampAnimation(Verdict.Pass); StartCoroutine(Glitch(.5f)); yield return Line(th.speaker, st.lines[4]); }
+            else { Upset(6); yield return StampAnimation(Verdict.Fail); Sfx.Play("dread"); if (over) yield break; yield return Line(th.speaker, st.lines[5]); yield return Line("", "Фамилия в ведомости бледнеет. Через минуту вы уже не уверены, что там кто-то стоял."); }
+            ShowPartner(false); Sfx.Play("steps", .7f); yield return SlideStudent(0, -620, .6f); ClearDocuments(); HideStudent(); cur = null;
             ShowSlip(s.passed >= PassNeeded ? "Зачётов: " + s.passed + ". Ведомость уже не сойдётся!" : "Зачётов: " + s.passed + " из " + PassNeeded + " нужных." + (queueLeft > 0 ? " Впереди ещё: " + queueLeft + "." : ""), tugWon ? Ui.Green : Ui.Red);
         }
+        /// <summary>На защите нервы тратятся, но до нуля не доходят: проигранная защита ведёт к своим концовкам, а не к отпуску.</summary>
+        void Upset(int n) { Nerves(-Mathf.Clamp(s.nerves - 1, 0, n)); }
         static string Fill(string t, Student st) { return Generator.Speak(t.Replace("{S}", st.last).Replace("{G}", st.cardGroup).Replace("{E}", st.cardExpiry), st.female); }
 
         /// <summary>Печать тянут двое. Каждый щелчок или пробел двигает её к вам, декан тянет всё время и иногда дёргает.</summary>
@@ -109,10 +121,16 @@ namespace Zachetku
             tugWon = !over && (at >= 100 || at > 50 && limit <= 0); tugging = false; Destroy(p.gameObject); rival.rectTransform.anchoredPosition = new Vector2(752, -176);
         }
 
-        void ShowRival(bool on)
+        /// <summary>Тася стоит рядом с Митей: курсовая у них одна на двоих.</summary>
+        void ShowPartner(bool on)
+        {
+            if (partner) Destroy(partner.gameObject); if (partnerFace) Destroy(partnerFace); partner = null; partnerFace = null; if (!on) return;
+            partnerFace = Portrait.Bust(ActorLook("tasya"), FaceMode.Idle, false); partner = Ui.Raw(actors, "Partner", partnerFace, 24, 176, 330, 385); partner.transform.SetAsFirstSibling();
+        }
+        void ShowRival(bool on, string face = "dean")
         {
             if (!on) { if (rival) Destroy(rival.gameObject); rival = null; foreach (var t in new[] { rivalIdle, rivalBlink, rivalTalk }) if (t) Destroy(t); return; }
-            var l = ActorLook("dean"); rivalIdle = Portrait.Bust(l, FaceMode.Idle, false); rivalBlink = Portrait.Bust(l, FaceMode.Blink, false); rivalTalk = Portrait.Bust(l, FaceMode.Talk, false);
+            var l = ActorLook(face); rivalIdle = Portrait.Bust(l, FaceMode.Idle, false); rivalBlink = Portrait.Bust(l, FaceMode.Blink, false); rivalTalk = Portrait.Bust(l, FaceMode.Talk, false);
             rival = Ui.Raw(actors, "Rival", rivalIdle, 752, 176, 330, 385); rival.transform.SetAsFirstSibling(); rivalBlinkAt = Time.time + 5;
         }
         void AnimateRival()

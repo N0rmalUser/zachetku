@@ -23,6 +23,7 @@ namespace Zachetku
             if (g.path == "nerves") { PlayerPrefs.SetInt(TutorialKey, 1); g.StartCoroutine(g.NervesBot()); return; }
             if (g.path.StartsWith("second")) { PlayerPrefs.SetInt(TutorialKey, 1); g.StartCoroutine(g.SecondBot()); return; }
             if (g.path.StartsWith("new")) { PlayerPrefs.SetInt(TutorialKey, 1); g.StartCoroutine(g.NewBot()); return; }
+            if (g.path == "guests") { PlayerPrefs.SetInt(TutorialKey, 1); g.StartCoroutine(g.GuestsBot()); return; }
             if (g.path != "menu") { g.StartCoroutine(g.Bot()); return; }
             // выход в меню перезагружает сцену: каждая загрузка продолжает проверку со следующего шага
             string dir = g.shots; PlayerPrefs.DeleteKey(RecordKey); PlayerPrefs.SetInt(TutorialKey, 1); g.StartCoroutine(g.MenuBot(0)); int stage = 0;
@@ -148,13 +149,13 @@ namespace Zachetku
             string file = Path.Combine(shots, "errors.txt"); Application.logMessageReceived += (m, st, t) => { if (t == LogType.Exception || t == LogType.Error) File.AppendAllText(file, m + "\n" + st + "\n"); };
             yield return Until(() => Screen_("ЗАЧЁТКУ,"), "титул"); s = new SaveState { day = 7, egorDay = -1, assistDay = -1, maskDay = -1, flirtDay = -1, hired = true }; next = true;
             yield return Until(() => Screen_("ВЕСТНИК"), "вестник"); Must(Content.News[6] != Content.News[0] && Content.Headlines[6] != Content.Headlines[0] && Diary().Contains("вторая неделя"), "вторая неделя начинается по-своему"); yield return Shot("news7"); Click(Find(screenPanel, "Впустить"), "впустить"); yield return Until(() => canAct && pauses == 0, "студент у стола"); Quiet(); pauses++; canAct = false; ClearDocuments(); cur = null; HideStudent(); CalmDown(); talkFast = 14;
-            var all = new[] { "dean1", "krug1", "krug1 again", "coat1", "archive2", "pair2", "krug3", "vera3", "vera3 again", "vera4", "vera4 cold", "krug5", "krug5 krug2", "krug6", "dean6", "night6 coat", "night6", "dean7", "dean7 obey", "deja7", "deja7 obey", "fox8", "tail9 coat", "tail9", "spare9", "vera10", "dean11", "fox11", "fox11 shy", "fox11 rag", "pair11", "zina12", "tail12", "night12" };
+            var all = new[] { "dean1", "krug1", "krug1 again", "coat1", "archive2", "pair2", "krug3", "vera3", "vera3 again", "vera4", "vera4 cold", "krug5", "krug5 krug2", "krug6", "dean6", "night6 coat", "night6 post", "night6", "dean7", "dean7 obey", "deja7", "deja7 obey", "fox8", "tail9 coat", "tail9", "spare9", "vera10", "dean11", "fox11", "fox11 shy", "fox11 rag", "pair11", "zina12", "tail12", "night12" };
             for (int i = 0; i < all.Length; i++)
             {
                 if (i % 3 != path[path.Length - 1] - '0') continue; var w = all[i].Split(' '); string v = w.Length > 1 ? w[1] : ""; lastCount = 1; bool night = w[0].StartsWith("night");
                 for (int k = 0; k < lastCount; k++)
                 {
-                    int day = int.Parse(new string(w[0].Where(char.IsDigit).ToArray())); s = new SaveState { day = day, money = 1000, nerves = 60, hired = true, coat = v == "coat" ? 1 : day > 1 ? 2 : 0, tail = day > 9 ? 1 : 0, pair = day > 2 ? 1 : 0, secret = v != "rag", fox = v == "shy" ? 0 : 2, krug = v == "krug2" ? 2 : 1, vera = v == "cold" ? -1 : 1, cycle = v == "again" ? 1 : 0, breaks = v == "obey" ? 0 : 3 };
+                    int day = int.Parse(new string(w[0].Where(char.IsDigit).ToArray())); s = new SaveState { day = day, money = 1000, nerves = 60, hired = true, coat = v == "coat" ? 1 : v == "post" ? 3 : day > 1 ? 2 : 0, tail = day > 9 ? 1 : 0, pair = day > 2 ? 1 : 0, secret = v != "rag", fox = v == "shy" ? 0 : 2, krug = v == "krug2" ? 2 : 1, vera = v == "cold" ? -1 : 1, cycle = v == "again" ? 1 : 0, breaks = v == "obey" ? 0 : 3 };
                     if (v != "obey") s.woken.AddRange(new[] { "Дежавин", "Нечаева", "Копиркин" }); if (day > 6) { s.proofs.Add("paper"); s.proofs.Add("krug"); s.evidence = 2; }
                     string a0 = State_(); bool done = false; string ans = "#" + k + "#" + k + "#" + k;
                     if (night) { System.Func<IEnumerator> n = () => Night_(() => done = true); StartCoroutine(n()); } else { System.Func<IEnumerator> r = () => Run_(w[0], () => done = true); StartCoroutine(r()); }
@@ -169,7 +170,7 @@ namespace Zachetku
         IEnumerator NervesBot()
         {
             string file = Path.Combine(shots, "errors.txt"); Application.logMessageReceived += (m, st, t) => { if (t == LogType.Exception || t == LogType.Error) File.AppendAllText(file, m + "\n" + st + "\n"); };
-            yield return Until(() => Screen_("ЗАЧЁТКУ,"), "титул"); s = new SaveState { day = 8, money = 5000, nerves = 90, egorDay = -1, assistDay = -1, maskDay = -1, flirtDay = -1, hired = true, choco = 2, drops = 1, plugs = 2 }; next = true;
+            yield return Until(() => Screen_("ЗАЧЁТКУ,"), "титул"); s = new SaveState { day = 8, money = 5000, nerves = 90, jokeDay = -1, flyerDay = -1, smellDay = -1, egorDay = -1, assistDay = -1, maskDay = -1, flirtDay = -1, hired = true, choco = 2, drops = 1, plugs = 2 }; next = true;
             yield return Until(() => Screen_("ВЕСТНИК"), "вестник"); Click(Find(screenPanel, "Впустить"), "впустить"); yield return Until(() => canAct && pauses == 0, "студент у стола"); Quiet(); thoughtAt = float.MaxValue;
             // сверка
             var gen = new Generator(8); gen.BuildDay(8); System.Action<Student> put = st => { var q = queue.First(x => x.student != null); q.student = st; cur = st; FillSheet(false); ShowStudent(st); LayDocuments(st); ShowHands(st); canAct = true; RefreshActions(); };
@@ -202,6 +203,50 @@ namespace Zachetku
         }
         Verdict got; IEnumerator OfferAside() { yield return FlirtOffer(); got = verdict; verdict = Verdict.None; }   // приём за столом бота этого решения не видит
         // ---------------------------------------------------------------- главный сюжет: приказ, архив, Круглов, финал и снова понедельник
+        GameObject TopAt(Vector2 screen) { var ev = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { position = screen }; var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>(); UnityEngine.EventSystems.EventSystem.current.RaycastAll(ev, hits); return hits.Count > 0 ? hits[0].gameObject : null; }
+        IEnumerator DragFlyer(Vector2 from, Vector2 to)
+        {
+            var ev = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { position = from }; var o = TopAt(from); var f = o ? o.GetComponentInParent<Flyer>() : null; if (!f) { Must(false, "под мышью буклет"); yield break; }
+            f.OnPointerDown(ev); for (int i = 1; i <= 6; i++) { ev.position = Vector2.Lerp(from, to, i / 6f); f.OnDrag(ev); yield return null; } if (shot % 7 == 0) yield return Shot("flyer_held"); f.OnPointerUp(ev); yield return null;
+        }
+        /// <summary>Гости: Белых, Любомир Теодорович с настоящим перетаскиванием буклетов, Су Ло Янов и форточка.</summary>
+        IEnumerator GuestsBot()
+        {
+            string file = Path.Combine(shots, "errors.txt"); Application.logMessageReceived += (m, st, t) => { if (t == LogType.Exception || t == LogType.Error) File.AppendAllText(file, m + "\n" + st + "\n"); };
+            yield return Until(() => Screen_("ЗАЧЁТКУ,"), "титул"); s = new SaveState { day = 4, egorDay = -1, assistDay = -1, maskDay = -1, flirtDay = -1, hired = true, jokeDay = 4, flyerDay = 4, smellDay = 4 }; next = true;
+            yield return Until(() => Screen_("ВЕСТНИК"), "вестник"); yield return Shot("news"); Click(Find(screenPanel, "Впустить"), "впустить"); yield return Until(() => canAct && pauses == 0, "студент у стола"); Quiet();
+            Must(jokeAt > 0 && flyersAt > 0 && queue.Count(q => q.student != null && q.student.smelly) == 1, "все трое в плане дня"); jokeAt = flyersAt = -1;
+            // расписание визитов на две недели
+            int bad = 0; for (int i = 0; i < 300; i++) { var keep = s; s = new SaveState(); int j = 0, f = 0, y = 0; for (s.day = 1; s.day <= Content.Days; s.day++) { PlanGuests(); if (s.jokeDay == s.day) j++; if (s.flyerDay == s.day) f++; if (s.smellDay == s.day) y++; if (s.day == 1 && j + f + y > 0) bad++; } if (j < 3 || j > 6 || f < 2 || f > 4 || y < 2 || y > 3) bad++; s = keep; } Must(bad == 0, "визиты по расписанию, сбоев " + bad);
+            pauses++; canAct = false; ClearDocuments(); HideStudent(); cur = null;
+            // анекдоты
+            for (int k = 0; k < 3; k++)
+            {
+                s.nerves = 50; float c0 = clock; int left = s.jokes; StartCoroutine(StoryScene("joke")); int lines = 0;
+                yield return Until(() => { if (storyPanel && storyOptions && storyOptions.GetComponentsInChildren<Button>().Length == 1) { lines++; advance = true; storyOptions.GetComponentInChildren<Button>().onClick.Invoke(); } return storyPanel && storyOptions && storyOptions.GetComponentsInChildren<Button>().Length == 3; }, "анекдот " + k);
+                yield return Shot("joke" + k); if (k == 0) Must(Mathf.Abs(student.rectTransform.anchoredPosition.y + StudentY + 76) < 1, "Белых ниже остальных"); var bs = storyOptions.GetComponentsInChildren<Button>(); Click(bs[k], "ответ " + k); yield return new WaitForSeconds(.4f); Must(s.nerves == (k == 0 ? 55 : k == 1 ? 48 : 50), "нервы после анекдота " + s.nerves);
+                yield return Until(() => { if (storyPanel && storyOptions && storyOptions.GetComponentsInChildren<Button>().Length == 1) storyOptions.GetComponentInChildren<Button>().onClick.Invoke(); return !storyPanel || !storyPanel.gameObject.activeSelf; }, "ушёл"); Must(s.jokes != left && low == 0, "один анекдот за раз");
+            }
+            // дед с буклетами
+            StartCoroutine(StoryScene("flyers")); yield return Until(() => { if (storyOptions && storyOptions.GetComponentsInChildren<Button>().Length == 1) storyOptions.GetComponentInChildren<Button>().onClick.Invoke(); return storyOptions && storyOptions.GetComponentsInChildren<Button>().Length == 3; }, "Любомир Теодорович"); yield return Shot("lubomir");
+            Click(storyOptions.GetComponentsInChildren<Button>()[2], "что есть"); yield return Until(() => { if (storyOptions && storyOptions.GetComponentsInChildren<Button>().Length == 1) storyOptions.GetComponentInChildren<Button>().onClick.Invoke(); return !storyPanel || !storyPanel.gameObject.activeSelf; }, "ушёл"); Must(flyersWait == 15, "буклетов " + flyersWait);
+            pauses = 0; cur = gen0.MakeStudent(4, new Flaw[0]); ShowStudent(cur); LayDocuments(cur); s.nerves = 50; bool rained = false; StartCoroutine(Rain(() => rained = true)); yield return new WaitForSeconds(3.2f); yield return Shot("flyers_all");
+            int open = 0; for (int x = 0; x < 24; x++) for (int y = 0; y < 14; y++) { var o = TopAt(new Vector2((x + .5f) / 24 * Screen.width, (y + .5f) / 14 * Screen.height)); if (!o || !o.GetComponentInParent<Flyer>()) open++; } Must(open <= 3, "экран закрыт целиком, просветов " + open + " из 336");
+            foreach (var b in stamps) Must(TopAt(((RectTransform)b.transform).TransformPoint(((RectTransform)b.transform).rect.center)).GetComponentInParent<Flyer>(), "печать под буклетом");
+            Vector2 binS = bin.transform.position; int n0 = flyers.Count; yield return DragFlyer(new Vector2(Screen.width * .5f, Screen.height * .55f), new Vector2(Screen.width * .2f, Screen.height * .7f)); Must(flyers.Count == n0, "мимо корзины не считается"); yield return new WaitForSeconds(.3f); yield return Shot("flyers_moved");
+            float c1 = clock; int guard = 0; while (flyers.Count > 0 && guard++ < 60) { var f = flyers[flyers.Count - 1]; f.transform.SetAsLastSibling(); yield return DragFlyer(f.transform.position, binS); if (flyers.Count == 7) yield return Shot("flyers_half"); }
+            Must(flyers.Count == 0, "все в корзине"); yield return Until(() => rained, "приём продолжается"); Must(s.nerves >= 53 && !flyersLayer && clock > c1, "экран чистый, нервы " + s.nerves); yield return Shot("flyers_done");
+            // Су Ло Янов
+            ClearDocuments(); cur = gen0.MakeSmelly(4); verdict = Verdict.None; ShowStudent(cur); yield return SlideStudent(-420, 0, .3f); ShowHands(cur); LayDocuments(cur); canAct = true; RefreshActions(); StudentSays(cur.lines[0]); RefreshBook(BookPage.Answers); yield return new WaitForSeconds(1.5f);
+            Must(desk.GetComponentsInChildren<Blur>().Length > 10, "буквы плывут"); yield return Until(() => SmellPower > .97f, "самое сильное"); yield return Shot("smell_max"); yield return Until(() => SmellPower < .25f, "самое слабое"); yield return Shot("smell_min");
+            var window = scene.GetComponentsInChildren<Button>().First(b => Mathf.Abs(((RectTransform)b.transform).anchoredPosition.x - 850) < 1 && Mathf.Abs(((RectTransform)b.transform).sizeDelta.x - 208) < 1); Click(window, "окно"); Must(SmellPower < .13f, "проветрили"); yield return new WaitForSeconds(.3f); yield return Shot("smell_aired"); AskQuestion(0); yield return new WaitForSeconds(.3f); Must(cur.AsksLeft == 2, "вопрос задаётся");
+            Click(stamps[(int)cur.Expected - 1], "печать"); Must(verdict == cur.Expected, "печать работает"); yield return Until(() => cur == null, "Су Ло Янов ушёл"); yield return null; yield return null; Must(desk.GetComponentsInChildren<Blur>(true).Length == 0 && wisps.Count == 0, "ушёл — всё читается"); yield return Shot("smell_gone"); yield return Until(() => canAct || storyPanel || choicePanel || ragWanted, "очередь идёт дальше"); if (choicePanel) { choice = 1; yield return new WaitForSeconds(2); }
+            // лицо декана до и после разоблачения
+            pauses++; ClearDocuments(); cur = null; OpenStory(root, 0, SceneH, SceneW, ConsoleH); yield return Enter("dean"); yield return Shot("dean_kind"); yield return Enter("deanbad"); yield return Shot("dean_bad"); CloseStory();
+            Log("ГОТОВО"); PlayerPrefs.DeleteKey(SaveKey); PlayerPrefs.Save(); Application.Quit();
+        }
+        Generator gen0 = new Generator(77);
+        IEnumerator Rain(System.Action done) { int n = flyersWait; flyersWait = 0; yield return FlyerRain(n); done(); }
         IEnumerator CycleBot()
         {
             string file = Path.Combine(shots, "errors.txt"); Application.logMessageReceived += (m, st, t) => { if (t == LogType.Exception || t == LogType.Error) File.AppendAllText(file, m + "\n" + st + "\n"); };
@@ -220,7 +265,7 @@ namespace Zachetku
             s.day = 3; lastHello = null; echoed = false; dayServed = 2; var plain = new Generator(3).MakeStudent(3, new Flaw[0]); Must(Greeting(plain, "первое") == "первое" && Greeting(plain, "второе") == "первое" && Greeting(plain, "третье") == "третье", "эхо одно в день");
             s.day = 1; s.cycle = 1; yield return Scene_("krug1", "слово в слово", "krug1"); s.day = 3; int ev = s.evidence; yield return Scene_("vera3", "Я это помню", "vera3"); Must(s.vera == 3 && s.evidence == ev + 1 && s.proofs.Contains("paper"), "Вера поверила");
             s.day = 2; yield return Scene_("archive2", "ответственным", "archive2"); s.day = 3; yield return Scene_("krug3", "Договорить", "krug3"); Must(s.krug == 2, "Круглов сбился");
-            s.day = 6; yield return Scene_("krug6", "Вспомните", "krug6"); Must(s.proofs.Contains("krug"), "стакан у вас"); s.day = 11; yield return Scene_("dean11", "вычеркнули", "dean11");
+            s.day = 6; yield return Scene_("krug6", "Вспомните", "krug6"); Must(s.proofs.Contains("krug"), "стакан у вас"); s.day = 11; yield return Scene_("dean11", "Круглова", "dean11");
             s.day = Content.Days + 1; s.dean = 4; s.spare = 2; s.suit = true; s.fox = 4; s.vera = 3; s.bleach = true; s.proofs.Clear(); s.proofs.AddRange(new[] { "paper", "krug", "form" }); s.evidence = 3; ResetShiftFor13();
             foreach (var f in new[] { "Вписать обратно|break|3", "позвать Лиса|all|3", "Вычеркнуть себя|vacancy|0", "Забрать|author|3", "Уступить|swap|0", "Подписать|hundred|0", "Подписать|loop|3", "Согласиться|face|0", "Надеть|wolf|3", "Отложить|few|1", "Отложить|home|0" }) { var w = f.Split('|'); s.ending = ""; s.passed = int.Parse(w[2]); s.breaks = w[1] == "hundred" ? 0 : 5; s.doublesPassed = 0; yield return Scene_("finale", w[0], "fin_" + w[1]); Must(s.ending == w[1], "финал " + w[1] + ": " + s.ending); }
             s.ending = "break"; PlayerPrefs.SetInt(CyclesKey, 4); StartCoroutine(EndingScreen()); yield return new WaitForSeconds(1.2f); Must(Cycles == 0, "сломанный сценарий обнуляет круг"); yield return Shot("end_break"); next = true; yield return new WaitForSeconds(1.2f);
@@ -326,15 +371,15 @@ namespace Zachetku
         static readonly System.Collections.Generic.Dictionary<string, string> Paths = new System.Collections.Generic.Dictionary<string, string> {
             { "", "" }, { "endless", "" },
             { "wolf", "Оставьте мне|Опустить|Чем вам|Взять костюм|Надеть костюм|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
-            { "all", "двадцать девятого|Оставьте мне|Оставьте снимки|стакан. Вспомните|мелкий шрифт|Опустить|ободок|Взять костюм|Соберите копии|Объявление|кого вы вычеркнули|Позвонить Вере|позвать Лиса|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
+            { "all", "двадцать девятого|Оставьте мне|Оставьте снимки|стакан. Вспомните|мелкий шрифт|Опустить|ободок|Взять костюм|Соберите копии|Объявление|помните доцента|Позвонить Вере|позвать Лиса|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
             { "few", "Спрячьте|Сделать вид|после защиты|Выспаться|Это опасно|Кыш|Погоду|Повесьте обратно|распишусь|спросите меня|ещё приметы|что вы о нём знаете|Лечь пораньше|Отложить ручку|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
             { "face", "Вопросов нет|сообщить декану|передам их|Подписать не глядя|как записано|Показать ему|подумаю над|Согласиться на|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
-            { "clean", "Совпадение|Замахнуться|Взять тряпку (|хлорке|с хлоркой|бюро находок|Почему именно|Шпаргалка есть|бюро знакомств|только через деканат|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
+            { "clean", "Совпадение|Замахнуться|Взять тряпку (|хлорке|с хлоркой|на дачу|Почему именно|Шпаргалка есть|бюро знакомств|только через деканат|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
             { "faceless", "Совпадение|Допустим|Взять тряпку|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
             { "plain", "Оставьте мне|Допустим|Лечь пораньше|Идите домой|Отложить ручку|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
             { "tails", "Оставьте мне|Допустим|Отложить ручку|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
             { "loop", "Совпадение|Спрячьте|Подписать. Как|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
-            { "break", "Я это помню|слово в слово|Оставьте снимки|стакан. Вспомните|мелкий шрифт|кого вы вычеркнули|Соберите копии|Вписать обратно|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
+            { "break", "Я это помню|слово в слово|Оставьте снимки|стакан. Вспомните|мелкий шрифт|помните доцента|Соберите копии|Вписать обратно|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
             { "vacancy", "Оставьте мне|Оставьте снимки|стакан. Вспомните|мелкий шрифт|Вычеркнуть себя|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
             { "swap", "Оставьте мне|А чего хотите|Уступить стул|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
             { "hundred", "Совпадение|Спрячьте|как записано|Погоду|Подписать. Как|Выпустить|Оставить пальто|сдадите свой хвост|Зачёт, Аристарх|Оставьте рисунок|Митин рисунок" },
@@ -343,8 +388,8 @@ namespace Zachetku
         int RightAnswer(Button[] bs)
         {
             if (cur == null || !rival) return -1; string t = storyText.text;
-            foreach (var o in Content.PaperObjections) if (Fill(o.say, cur) == t) return int.Parse(o.proofs[0]);
-            foreach (var o in Content.YearObjections) if (o.say == t) { for (int i = 0; i < bs.Length; i++) foreach (var p in o.proofs) if (Ui.Label(bs[i]).text == Content.ProofNames[p]) return i; return bs.Length - 1; }
+            foreach (var x in Content.Theses) if (Fill(x.paper.say, cur) == t) return int.Parse(x.paper.proofs[0]);
+            foreach (var o in Content.YearObjections) if (o.say == t) { for (int i = 0; i < bs.Length; i++) foreach (var p in o.proofs) if (Ui.Label(bs[i]).text.EndsWith(Content.ProofNames[p])) return i; return bs.Length - 1; }
             return -1;
         }
         static readonly string[] Losers = { "face", "faceless", "plain", "tails", "vacancy", "hundred" };
@@ -353,7 +398,7 @@ namespace Zachetku
         {
             var bs = storyOptions.GetComponentsInChildren<Button>(); if (bs.Length == 0) yield break;
             if (bs.Length == 1) { bool last = Final && (path == "" || path == "break"), shoot = (path == "all" || path == "tails" || path == "break" || last) && (storyWho.text != "" || last) && seen.Add("line" + s.day + actor + (last ? storyText.text : "")); if (shoot) { Time.timeScale = 1; yield return new WaitForSecondsRealtime(.15f); yield return Shot("line_" + actor); Time.timeScale = fast; } if (bs[0]) Click(bs[0], "дальше"); yield return null; yield break; }
-            Button want = null; foreach (var key in (Paths[path] + "|По кофейку|ещё не приходил|принимал зачёты|Договорить|Начните прямо|Вспомните|мелкий шрифт|Оставьте снимки|Оставьте мне|Дорисовать|точно приеду|Помахать|Выписать всех|как сдадут|вашим руководителем|Опустить|Чем вам|А чего хотите|Сорок три|Кто защитится|останусь человеком|Соберите копии|Повторить|Хорошо. Но решаю|Отчитать|Поставить зачёт за|потерять двести|Отложить ручку|Подписать. Как").Split('|')) { foreach (var b in bs) if (key != "" && Ui.Label(b).text.Contains(key)) { want = b; break; } if (want) break; }
+            Button want = null; foreach (var key in (Paths[path] + "|Посмеяться из|Оставьте один|По кофейку|ещё не приходил|принимал зачёты|Договорить|Начните прямо|Вспомните|мелкий шрифт|Оставьте снимки|Оставьте мне|Дорисовать|точно приеду|Помахать|Выписать всех|как сдадут|вашим руководителем|Опустить|Чем вам|А чего хотите|Сорок три|Сначала защита|останусь человеком|Соберите копии|Повторить|Хорошо. Но решаю|Отчитать|Поставить зачёт за|потерять двести|Отложить ручку|Подписать. Как").Split('|')) { foreach (var b in bs) if (key != "" && Ui.Label(b).text.Contains(key)) { want = b; break; } if (want) break; }
             int right = RightAnswer(bs); if (right >= 0) want = bs[mode == "good" ? right : (right + 1) % bs.Length]; if (!want) { want = bs[0]; if (path != "") Log("нет ответа для: " + storyText.text); }
             if ((path == "all" || path == "break" || path == "author" || path == "swap" || path == "hundred" || path == "vacancy" || path == "face" || Final) && seen.Add("pick" + storyText.text)) { Time.timeScale = 1; yield return null; yield return Shot("pick" + s.day + "_" + actor); Time.timeScale = fast; }
             Log("  д" + s.day + " " + Ui.Label(want).text); Click(want, "ответ"); yield return null; yield return null;
@@ -375,6 +420,8 @@ namespace Zachetku
                 if (plane && plane.transform.localPosition.x > 200) { if (seen.Add("plane")) { Time.timeScale = 1; yield return Shot("plane"); if (plane && !choicePanel) Click(plane.GetComponent<Button>(), "самолётик"); yield return new WaitForSeconds(.5f); yield return Shot("note"); } else if (!choicePanel) Click(plane.GetComponent<Button>(), "самолётик"); Time.timeScale = fast; }
                 if (shiftOn) lowest = Mathf.Min(lowest, s.nerves); foreach (var th in thoughts.ToArray()) if (!th.gone && nervesLayer.gameObject.activeInHierarchy && !choicePanel && !screenPanel && !paused && Time.time - th.born > .4f) { if (path == "" && seen.Add("thought")) { float ts = Time.timeScale; Time.timeScale = 1; yield return Shot("thought"); Time.timeScale = ts; } if (th.r) { thoughtsGone++; WaveOff(th); } break; }
                 if (good && shiftOn && canAct && pauses == 0 && !choicePanel && !storyPanel && !ragHeld && !blackout && s.nerves < 42 && s.tea + s.choco + s.drops > 0) { int it = s.drops > 0 && s.nerves < 30 ? 2 : s.choco > 0 ? 1 : s.tea > 0 ? 0 : 2; eaten++; Click(itemButtons[it], "расходник"); yield return null; continue; }
+                if (cur != null && cur.smelly && seen.Add("smelly")) Log("Су Ло Янов, день " + s.day + ": надо " + cur.Expected);
+                if (flyers.Count > 0 && !choicePanel) { if (seen.Add("flyers")) { float ts = Time.timeScale; Time.timeScale = 1; yield return new WaitForSeconds(2); yield return Shot("flyers"); Time.timeScale = ts; Log("буклеты, день " + s.day); } if (flyers.Count > 0) flyers[0].Throw(); continue; }
                 if (folder && !choicePanel && !storyPanel) { if (path == "" && seen.Add("folder")) { Time.timeScale = 1; yield return Shot("folder"); } if (folder) TakeFolder(); }
                 if (tugging)
                 {

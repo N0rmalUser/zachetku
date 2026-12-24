@@ -111,7 +111,7 @@ namespace Zachetku
             var b = new StringBuilder();
             if (p == BookPage.Ai) b.Append(Content.AiGuide);
             else if (p == BookPage.Inspect) b.Append(s.secret ? Content.InspectGuide.Replace(Content.FurryRule, "<color=#34507a>Исправлено вашей рукой: кто-то из них прячется от плана. Сначала выслушайте, потом решайте.</color>") : Content.InspectGuide);
-            else if (Final) b.Append(p == BookPage.Rules ? Content.DefenceRules : "<b>СЕГОДНЯ БЕЗ БИЛЕТОВ</b>\n\nНа защите спрашивает не методичка, а декан. Чем ему отвечать, написано на вкладке «Правила».");
+            else if (Final) b.Append(p == BookPage.Rules ? Content.DefenceRules : "<b>СЕГОДНЯ БЕЗ БИЛЕТОВ</b>\n\nНа защите спрашивает не методичка, а рецензент. Чем ему отвечать, написано на вкладке «Правила».");
             else if (p == BookPage.Rules)
             {
                 foreach (var x in Bulletins()) b.Append("<color=#5a2f7a>").Append(x).Append("</color>\n\n");

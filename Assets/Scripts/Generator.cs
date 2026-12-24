@@ -186,13 +186,13 @@ namespace Zachetku
             if (s.flaws.Contains(Flaw.Cheat)) { s.earpiece = false; s.hands = HandsState.Cheat; }   // этот пишет только на ладонях
             return s;
         }
-        /// <summary>Тот, кто защищает курсовую в последний день: документы и работа в порядке, спорить будет только декан.</summary>
-        public Student MakeDefender(int i, Look vera)
+        /// <summary>Тот, кто защищает курсовую в последний день: документы и работа в порядке, спорить будет только рецензент.</summary>
+        public Student MakeDefender(int i, Look look, Look photo)
         {
-            bool isVera = i >= Content.ArchivedStudents.Length; var a = isVera ? null : Content.ArchivedStudents[i]; var t = Content.Theses[i]; var s = MakeStudent(1, new Flaw[0], false, isVera || a.female);
-            s.female = isVera || a.female; s.last = isVera ? "Строкова" : a.last; s.first = isVera ? "Вера" : a.first; s.patronymic = isVera ? "Юрьевна" : a.patronymic;
-            s.look = isVera ? vera.Clone() : a.look.Clone(); s.photo = s.look.Clone(); s.cardGroup = s.listGroup = isVera ? "ИС-31" : a.group; s.cardExpiry = "30.06.2027"; s.certificate = null; s.bribe = s.earpiece = false;
-            s.eyes = EyesState.Ok; s.teeth = TeethState.Ok; s.hands = HandsState.Ink; s.workTitle = "Курсовая"; s.workTopic = t.topic; s.workAuthor = s.ShortName; s.aiPercent = 2;
+            var t = Content.Theses[i]; var s = MakeStudent(1, new Flaw[0], false, t.female);
+            s.female = t.female; s.last = t.last; s.first = t.first; s.patronymic = t.patronymic;
+            s.look = look.Clone(); s.photo = photo.Clone(); s.cardGroup = s.listGroup = t.group; s.cardExpiry = "30.06.2027"; s.certificate = null; s.bribe = s.earpiece = false;
+            s.eyes = EyesState.Ok; s.teeth = TeethState.Ok; s.hands = HandsState.Ink; s.workTitle = "Курсовая"; s.workTopic = t.topic; s.workAuthor = t.id == "pair" ? "Ушанкин Д.А., Голубева Т.И." : s.ShortName; s.aiPercent = 2;
             var p = t.text.Split('|'); s.workText = "<b>Введение.</b> " + p[0] + "\n\n" + p[1] + "\n\n<b>Вывод.</b> " + p[2] + "\n\n<b>Научный руководитель:</b> вы.";
             s.lines = new[] { t.say, "", "", "", t.win, t.lose }; return s;
         }
@@ -205,6 +205,15 @@ namespace Zachetku
             s.look.mouth = s.photo.mouth = 4; s.look.eyes = s.photo.eyes = 4; s.lines = Content.FlirtLines.Select(l => l.Replace("{G}", s.cardGroup)).ToArray();
             foreach (var a in s.asked) { a.correct = false; a.said = Draw(Content.FlirtAnswers); }
             return s;
+        }
+        /// <summary>Су Ло Янов: обычный студент с сумкой, которую не открывали с октября. Лицо всегда одно, работа каждый раз новая.</summary>
+        public Student MakeSmelly(int day)
+        {
+            var may = new List<Flaw[]> { new Flaw[0], new Flaw[0], new[] { Flaw.Ignorant }, new[] { Flaw.AiWork } }; if (day >= 3) may.Add(new[] { Flaw.Variant });
+            var f = Pick(may); Student s; do s = MakeStudent(day, f); while (s.female);
+            s.smelly = true; s.last = "Янов"; s.first = "Су Ло"; s.patronymic = ""; s.workAuthor = s.ShortName; s.bribe = false; s.certificate = null; s.listGroup = s.cardGroup;
+            s.look = new Look { head = 0, eyes = 0, iris = 1, nose = 4, mouth = 1, brows = 2, hair = 2, hairColor = 7, skin = 0, body = 0, bodyColor = 2 }; s.photo = s.look.Clone();
+            s.lines = Content.SmellLines.Select(l => l.Replace("{G}", s.cardGroup)).ToArray(); return s;
         }
         /// <summary>Дали час на подготовку: теперь отвечает сама, две трети знает точно.</summary>
         public static void Prepare(Student s)

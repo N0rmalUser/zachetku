@@ -35,7 +35,7 @@ namespace Zachetku
             // карантин бывает раз в неделю, студентка с комплиментами один раз; по возможности не в один день с другими событиями
             bool second = !s.endless && s.day > Content.WeekDays; if (second && s.maskDay > 0 && s.maskDay <= Content.WeekDays) { s.masksWere = true; s.maskDay = 0; }
             s.maskDay = PlanDay(s.maskDay, from, s.endless || second ? last : Content.WeekDays, s.egorDay, s.assistDay); s.flirtDay = PlanDay(s.flirtDay, from, last, s.maskDay, s.egorDay);
-            if (s.egorState == 0 && s.egorDay == Cycle) s.egorState = 1;
+            if (s.egorState == 0 && s.egorDay == Cycle) s.egorState = 1; PlanGuests();
         }
 
         int PlanDay(int day, int from, int last, params int[] busy)
@@ -56,6 +56,8 @@ namespace Zachetku
             if (AssistDay) l.Add("<b>На день к вам приставлен ассистент Аркадий.</b> Он обводит бумаги: фиолетовым — «нарушение», бирюзовым — «порядок». Обычно прав, но примерно один раз из пяти ошибается. Последнее слово за вами.");
             if (s.envelopes > 0) l.Add("<b>Полиция интересуется конвертами на кафедрах.</b> На вас их " + s.envelopes + ", всего " + s.dirty + " ₽. Ждите гостя.");
             if (!s.endless && (s.day == 10 || s.day == 11) && s.tail == 1) l.Add("<b>Профессор Незабудкин третий час требует в читальном зале методичку Незабудкина.</b> Методичка на руках. У Незабудкина.");
+            if (s.flyerDay == Cycle && l.Count < 2) l.Add("<b>Вахта предупреждает:</b> по этажам ходит дедушка с буклетами. В аудитории завезли корзины побольше.");
+            if (SmellDay && l.Count < 2) l.Add("<b>Из спортзала:</b> спортивную сумку, забытую в октябре, наконец забрал хозяин. Коридор проветривают.");
             return l;
         }
 
@@ -72,7 +74,7 @@ namespace Zachetku
         int policeIn, egorHelpIn; bool egorComes; Image folder; int assistRight, assistTotal;
         void StartWeekEvents()
         {
-            egorHelpIn = s.egorHelp > 0 ? 2 : -1;   // долг за креветки мог остаться со вчера
+            StartGuests(); egorHelpIn = s.egorHelp > 0 ? 2 : -1;   // долг за креветки мог остаться со вчера
             egorComes = false; folder = null; assistRight = assistTotal = 0;
             policeIn = s.envelopes > 0 ? Random.Range(2, 4) : -1;   // за вчерашние конверты придут обязательно
         }
@@ -85,6 +87,7 @@ namespace Zachetku
         {
             if (over) yield break;
             if (afterStudent && dayServed == 2) PairSlip();
+            if (afterStudent && dayServed == 3) ProfSlip();
             if (afterStudent && policeIn > 0) policeIn--;
             if (afterStudent && egorHelpIn > 0) egorHelpIn--;
             if (egorHelpIn == 0 && s.egorHelp > 0) { egorHelpIn = -1; yield return StoryScene("egor3"); }
@@ -148,6 +151,11 @@ namespace Zachetku
                 Nerves(4); s.egorHelp = 1; egorHelpIn = !s.endless && s.day >= Content.Days ? 1 : 2;
                 yield return Line(Egor, "Креветок? Это мы можем, это у нас семейное. Вот. Тигровые. И я ваш должник, я такое помню. Честно, помню!");
                 Note("Папка нашлась. Вы простили Егора за коробку креветок. Он обещал помочь.");
+            }
+            if (!s.endless)
+            {
+                yield return Line(Egor, "Там ещё списки потока за четыре года. Я как староста их сверил: одинаковые. Даже опечатки. Можно я про это курсовую напишу?");
+                Note("Егор Креветкин сверил списки потока: четыре года совпадают до опечатки. 28 декабря он защищает об этом курсовую.");
             }
             Earn(back); Sfx.Play("coin");
             yield return Line(Egor, "Бухгалтерия вернула вам всё, что удержала. И премию за находку. Я теперь папку на верёвочке ношу."); yield return Leave(true);

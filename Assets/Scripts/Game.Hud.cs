@@ -231,7 +231,7 @@ namespace Zachetku
         Texture2D Keep(Texture2D t) { temp.Add(t); return t; }
         void HideStudent()
         {
-            actor = null; student.gameObject.SetActive(false); student.texture = null; ShowHands(null);
+            actor = null; low = 0; student.gameObject.SetActive(false); student.texture = null; ShowHands(null);
             foreach (var t in temp) Destroy(t); temp.Clear();
         }
         IEnumerator SlideStudent(float from, float to, float time)
@@ -239,11 +239,11 @@ namespace Zachetku
             for (float t = 0; t < 1; t += Time.deltaTime / time)
             {
                 float k = Mathf.SmoothStep(0, 1, t), x = Mathf.Lerp(from, to, k);
-                student.rectTransform.anchoredPosition = new Vector2(StudentX + x, -StudentY - Mathf.Abs(Mathf.Sin(t * 9)) * 12);
+                student.rectTransform.anchoredPosition = new Vector2(StudentX + x, -StudentY - low - Mathf.Abs(Mathf.Sin(t * 9)) * 12);
                 student.color = Color.Lerp(Color.white, Color.black, Mathf.Abs(x) / 700);
                 yield return null;
             }
-            student.rectTransform.anchoredPosition = new Vector2(StudentX + to, -StudentY); student.color = Color.white;
+            student.rectTransform.anchoredPosition = new Vector2(StudentX + to, -StudentY - low); student.color = Color.white;
         }
 
         // ---------------------------------------------------------------- живая аудитория и настройки
@@ -299,7 +299,7 @@ namespace Zachetku
                 if (Time.time > blinkAt + .14f) blinkAt = Time.time + ((cur != null ? cur.flaws.Contains(Flaw.Double) : actorStill) ? Random.Range(7f, 11f) : Random.Range(1.6f, 4.5f));
                 student.texture = talk ? faceTalk : blink ? faceBlink : faceIdle;
             }
-            AnimateQuiet(); AnimateNerves(); AnimateLens();
+            AnimateQuiet(); AnimateNerves(); AnimateLens(); AnimateSmell();
             if (slip.gameObject.activeSelf && Time.time > slipHideAt) slip.gameObject.SetActive(false);
         }
 

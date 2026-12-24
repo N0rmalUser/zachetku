@@ -98,6 +98,7 @@ namespace Zachetku
         public bool earpiece, bribe, bought, vip;
         public int mask = -1; public bool maskDown;   // карантин: какая маска и спущена ли она
         public string[] archive; public string breakNote; public Verdict script;   // листок из архива: прошлые годы и что записано на этот
+        public bool smelly;             // принёс сумку с физкультуры: пока стоит у стола, буквы плывут
         public bool flirt;              // не учила, зато подготовила комплименты
         public Certificate certificate;
         // Особый студент: свои реплики (привет, фото, группа, работа, сдал, не сдал), бумаги и причина отказа
@@ -108,8 +109,8 @@ namespace Zachetku
         public string photoSprite, cardTitle, workTitle, flawText;
         public readonly HashSet<Flaw> flaws = new HashSet<Flaw>();
 
-        public string ShortName { get { return last + " " + first[0] + "." + (Foreign ? "" : patronymic[0] + "."); } }
-        public string FullName { get { return last + " " + first + (Foreign ? "" : " " + patronymic); } }
+        public string ShortName { get { return patronymic == "" && !Foreign ? last + " " + first : last + " " + first[0] + "." + (Foreign ? "" : patronymic[0] + "."); } }
+        public string FullName { get { return last + " " + first + (Foreign || patronymic == "" ? "" : " " + patronymic); } }
         /// <summary>Учёба: не знает, не писал сам или написал не то. За это незачёт, за всё остальное охрана.</summary>
         public static bool IsStudy(Flaw f) { return f == Flaw.Ignorant || f == Flaw.AiWork || f == Flaw.Variant || f == Flaw.NoWork; }
         public bool NeedsSecurity { get { foreach (var f in flaws) if (!IsStudy(f)) return true; return false; } }
@@ -150,6 +151,7 @@ namespace Zachetku
         // конверты, о которых ещё не спросила полиция: сколько их и на какую сумму; сколько раз давали откат
         public int envelopes, dirty, kickbacks;
         public int maskDay, flirtDay;   // карантин и студентка с комплиментами: 0 — день ещё не выбран
+        public int jokeDay, flyerDay, smellDay, jokes; public bool jokeMet, flyerMet;   // когда придут Белых, Любомир Теодорович и Су Ло Янов (−1 никогда); какой анекдот следующий
         public int noticed, missed;     // странности в аудитории: замечено и пропущено
         // линии, 0 — ещё не было. Пальто с тетрадью: 1 у вас, 2 в гардеробе, 3 в бюро находок
         public int coat;
@@ -160,7 +162,7 @@ namespace Zachetku
         public string ending = "";
         public List<string> notes = new List<string>();
         public bool upBattery, upCoffee, upRag, upLoupe;
-        // запасной: 1 учили, 2 хочет потрогать снег, 3 выгнали; о чём газета Веры: 1 фамилии, 2 зовёт на защиту, 3 погода
+        // двойник героя: 1 учили, 2 хочет потрогать снег, 3 выгнали; о чём газета Веры: 1 фамилии, 2 зовёт на защиту, 3 погода
         public int spare, press;
         public bool masksWere;
         // сверка ведомости: с фамилией на реферате, с вариантом, с группой; проверка устных ответов

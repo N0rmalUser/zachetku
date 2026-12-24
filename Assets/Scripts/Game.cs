@@ -95,6 +95,7 @@ namespace Zachetku
             var gen = new Generator(seed != 0 ? seed + s.day : System.Environment.TickCount, decks);
             queue = gen.BuildDay(s.day, s.endless ? s.wave : 0); bookQuestions = queue.First(q => q.student != null).student.book;
             if (s.flirtDay == Cycle) queue.Insert(queue.FindIndex(q => q.kind == ItemKind.Student) + 1 + Random.Range(1, 3), new QueueItem { kind = ItemKind.Student, student = gen.MakeFlirt(s.day) });
+            if (SmellDay) queue.Insert(queue.FindIndex(q => q.kind == ItemKind.Student) + 1 + Random.Range(1, 4), new QueueItem { kind = ItemKind.Student, student = gen.MakeSmelly(s.day) });
             lastHello = null; echoed = false; HandOutMasks(); clock = DayStart; noticedToday = missedToday = mistakesToday = dayIncome = dayFines = dayServed = inspectorLeft = 0; pauses = 0;
             detectorCharges = s.upBattery ? 5 : 3;
             queueLeft = queue.Count(q => q.kind == ItemKind.Student);
@@ -116,7 +117,7 @@ namespace Zachetku
                     case ItemKind.Inspector: InspectorArrives(); yield return new WaitForSeconds(.6f); break;
                 }
                 yield return new WaitForSeconds(.35f);
-                yield return Between(item.kind == ItemKind.Student);
+                yield return Between(item.kind == ItemKind.Student); yield return Guests(item);
             }
             if (AssistDay && !over && assistTotal > 0) yield return StoryScene("assist2");
             // Сюжет не пропадает, даже если день кончился раньше
@@ -142,6 +143,8 @@ namespace Zachetku
             if (NeedTutorial) yield return Tutorial();
             if (cur.vip) ShowSlip("Это тот самый протеже декана: " + cur.ShortName, Ui.Lamp);
             if (cur.archive != null) ShowSlip("Зина приложила листок из архива. В нём прошлые годы. Решать всё равно вам, по сегодняшнему.", Ui.Lamp);
+            if (cur.smelly) ShowSlip("Буквы поплыли! Дело в сумке. Щёлкните по окну, чтобы проветрить.", Ui.Lamp);
+            if (flyersWait > 0) { int n = flyersWait; flyersWait = 0; yield return FlyerRain(n); if (over) yield break; }
             AssistMarks(cur); canAct = true; RefreshActions();
             if (item.mid != MidEvent.None) StartMid(item.mid);
             while (verdict == Verdict.None && !over) yield return null;
@@ -177,13 +180,13 @@ namespace Zachetku
             if (st.vip && v == Verdict.Pass)
             {
                 s.corruption++; s.dean++; Earn(900); Sfx.Play("coin");
-                ShowSlip("Декан доволен. +900 ₽ в конверте. В ведомости стало на одну ложь больше.", Ui.Lamp); return;
+                ShowSlip("От декана передали конверт и печенье: +900 ₽. В ведомости стало на одну ложь больше.", Ui.Lamp); return;
             }
             if (st.archive != null && JudgeArchived(st, v, k)) return;
             if (v == st.Expected)
             {
                 s.correctTotal++; int got = EarnPay(k); Sfx.Play("good"); React("glad", 1.2f);
-                if (st.vip) { s.principle++; s.dean--; Nerves(-8); ShowSlip("Верно, протеже ничего не знал. +" + got + " ₽. Декан в ярости.", Ui.Green); }
+                if (st.vip) { s.principle++; s.dean--; Nerves(-8); ShowSlip("Верно, протеже ничего не знал. +" + got + " ₽. Декан вздохнул, но спорить не стал.", Ui.Green); }
                 else ShowSlip("Верно. +" + got + " ₽" + HalfNote + (st.flaws.Count > 0 ? "\nПричина: " + Reasons(st) : ""), Ui.Green);
                 return;
             }

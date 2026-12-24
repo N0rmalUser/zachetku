@@ -385,15 +385,15 @@ namespace Zachetku
             phone.transform.localRotation = Quaternion.identity; phone.color = Color.white;
             if (!phoneAnswered)
             {
-                if (e == MidEvent.PhoneDean) { Nerves(-6); ShowSlip("Это звонил декан. Он запомнит, что вы не ответили.", Ui.Red); }
+                if (e == MidEvent.PhoneDean) { Nerves(-6); ShowSlip("Звонил декан. Теперь вы весь день гадаете, что он хотел.", Ui.Red); }
                 yield break;
             }
             Spend(4);
             if (e == MidEvent.PhoneDean)
             {
                 var v = queue.Where(q => q.student != null && q.student.vip).Select(q => q.student).FirstOrDefault();
-                yield return Ask("Декан", "«Сегодня придёт " + (v != null ? v.FullName : "один студент") + ". " + (v != null && v.female ? "Девочка способная, но скромная" : "Мальчик способный, но скромный") + ". Поставьте зачёт, а я поставлю вам премию. Мы друг друга поняли?»",
-                    "«Поняли»", "«У меня в ведомости все равны» (нервы −4)");
+                yield return Ask("Декан", "«Коллега, выручайте, самому неловко. Сегодня придёт " + (v != null ? v.FullName : "один студент") + ". " + (v != null && v.female ? "Девочка способная, но скромная" : "Мальчик способный, но скромный") + ". Там родня в министерстве. Поставьте зачёт, а я выпишу вам премию?»",
+                    "«Посмотрим, что можно сделать»", "«У меня в ведомости все равны» (нервы −4)");
                 if (choice == 1) { Nerves(-4); s.principle++; }
                 ShowSlip("Решать всё равно вам, когда " + (v != null && v.female ? "она" : "он") + " войдёт.", Ui.Lamp);
             }
